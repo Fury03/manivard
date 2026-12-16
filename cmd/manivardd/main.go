@@ -20,6 +20,8 @@
 //	                             for the network; "off" skips the flag check)
 //	MANIVARD_HTTP_ADDR           where the demo exchange UI and API listen (default :8080;
 //	                             "off" runs the watcher alone)
+//	MANIVARD_WEBHOOK_ALLOW_PRIVATE  "1" lets webhooks go to loopback and private addresses
+//	                             (local development and compose); by default they are refused
 //	MANIVARD_DEMO_ASSETS         testnet only: CODE=SECRET,... issuer secret seeds of assets
 //	                             the page can send to an account on request (5 units each),
 //	                             so a visitor can watch Umbra refuse them; unset turns it off.
@@ -41,6 +43,7 @@ import (
 
 	"github.com/Fury03/manivard/internal/api"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
+	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/pay"
@@ -70,6 +73,8 @@ type config struct {
 	HTTPAddr    string // "" serves no UI
 	Network     string // "testnet" or "public", for explorer links
 	DemoAssets  string // CODE=SECRET,...; testnet only
+	// WebhookAllowPrivate lets webhooks reach loopback and private addresses.
+	WebhookAllowPrivate bool
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -81,6 +86,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
 		HTTPAddr:    orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
 		DemoAssets:  getenv("MANIVARD_DEMO_ASSETS"),
+	}
+	switch v := getenv("MANIVARD_WEBHOOK_ALLOW_PRIVATE"); v {
+	case "", "0":
+	case "1":
+		c.WebhookAllowPrivate = true
+	default:
+		return c, fmt.Errorf("MANIVARD_WEBHOOK_ALLOW_PRIVATE is %q: set 1 or leave it unset", v)
 	}
 	if c.HTTPAddr == "off" {
 		c.HTTPAddr = ""
@@ -199,6 +211,21 @@ func run(ctx context.Context, log *slog.Logger) error {
 		log.Warn("issuer flag check off")
 	}
 	machine := &lifecycle.Machine{Store: store, Umbra: umbra.New(cfg.Policy, scanner, issuers), Log: log}
+	// Webhooks: every change wakes the dispatcher, which also polls every second.
+	wake := make(chan struct{}, 1)
+	nudge := func() {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+	dispatcher := &events.Dispatcher{Store: store, Client: events.PublicClient(10 * time.Second), Log: log}
+	if cfg.WebhookAllowPrivate {
+		dispatcher.Client = &http.Client{Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		log.Warn("webhooks may go to loopback and private addresses (MANIVARD_WEBHOOK_ALLOW_PRIVATE=1)")
+	}
+	machine.OnChange = func(lifecycle.Deposit) { nudge() }
 	w := &watcher.Watcher{
 		Source:    watcher.NewFallback(q, g, log),
 		Store:     store,
@@ -218,7 +245,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {
@@ -229,7 +256,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 				log.Info("demo asset", "code", a.Code, "issuer", a.Issuer, "sac", a.SAC)
 			}
 		}
-		machine.OnChange = srv.OnChange()
+		publish := srv.OnChange()
+		machine.OnChange = func(d lifecycle.Deposit) { publish(d); nudge() }
 		httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() {
 			log.Info("demo exchange listening", "addr", cfg.HTTPAddr)
@@ -248,6 +276,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// The runner finishes deposits a crash left mid-way, re-checks holds whose evidence
 	// may have arrived, and expires payment intents.
 	go machine.Run(ctx)
+	go dispatcher.Run(ctx, wake)
 	return w.Run(ctx)
 }
 

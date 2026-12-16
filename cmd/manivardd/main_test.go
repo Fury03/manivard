@@ -55,12 +55,20 @@ func TestLoadConfig(t *testing.T) {
 		t.Errorf("got %+v, %v", c, err)
 	}
 
+	if c, err := loadConfig(env(map[string]string{"MANIVARD_WEBHOOK_ALLOW_PRIVATE": "1"})); err != nil || !c.WebhookAllowPrivate {
+		t.Errorf("MANIVARD_WEBHOOK_ALLOW_PRIVATE=1: %+v %v", c.WebhookAllowPrivate, err)
+	}
+	if c, _ := loadConfig(env(nil)); c.WebhookAllowPrivate {
+		t.Error("private webhook addresses allowed by default")
+	}
+
 	for k, v := range map[string]string{
-		"DATABASE_URL":          "",
-		"MANIVARD_CONTRACT":     "",
-		"MANIVARD_START_LEDGER": "-1",
-		"MANIVARD_ALLOW":        "native", // replaced by policy files
-		"MANIVARD_POLICY":       "manivard-testnet/v9",
+		"DATABASE_URL":                   "",
+		"MANIVARD_CONTRACT":              "",
+		"MANIVARD_START_LEDGER":          "-1",
+		"MANIVARD_ALLOW":                 "native", // replaced by policy files
+		"MANIVARD_POLICY":                "manivard-testnet/v9",
+		"MANIVARD_WEBHOOK_ALLOW_PRIVATE": "yes",
 	} {
 		if _, err := loadConfig(env(map[string]string{k: v})); err == nil || !strings.Contains(err.Error(), k) && v != "" {
 			t.Errorf("%s=%q: err %v", k, v, err)
