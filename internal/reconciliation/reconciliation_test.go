@@ -209,12 +209,17 @@ func TestCreditedNotDelivered(t *testing.T) {
 			round() // the retry now succeeds
 			clock = clock.Add(time.Minute)
 			rep, err = r.Pass(ctx)
-			if err != nil || rep.Closed != 1 || rep.Open != 0 {
+			if err != nil || rep.Closed != 2 || rep.Open != 0 { // the undelivered task and the failed-delivery task
 				t.Errorf("pass after recovery: %+v, %v, want the task closed", rep, err)
 			}
 			ts = tasksOf(t, st, lifecycle.TaskCreditedNotDelivered)
 			if len(ts) != 1 || ts[0].Status != lifecycle.TaskClosed {
 				t.Errorf("tasks %+v, want one closed", ts)
+			}
+			for _, ft := range tasksOf(t, st, events.TaskDeliveryFailed) {
+				if ft.Status != lifecycle.TaskClosed {
+					t.Errorf("the failed-delivery task %d is %s after the delivery succeeded, want closed", ft.ID, ft.Status)
+				}
 			}
 			if after, _ := st.Deposit(ctx, got.ID); after.State != lifecycle.Credited {
 				t.Errorf("deposit is %s, want credited throughout", after.State)

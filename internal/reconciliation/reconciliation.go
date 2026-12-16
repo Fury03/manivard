@@ -105,7 +105,7 @@ func (r *Reconciler) Run(ctx context.Context) {
 func (r *Reconciler) Pass(ctx context.Context) (Report, error) {
 	rep := Report{At: r.now().UTC()}
 	var errs []error
-	for _, check := range []func(context.Context, *Report) error{r.verifiedNotCredited, r.creditedNotDelivered} {
+	for _, check := range []func(context.Context, *Report) error{r.verifiedNotCredited, r.creditedNotDelivered, r.closeDeliveredFailures} {
 		if err := check(ctx, &rep); err != nil {
 			errs = append(errs, err)
 		}
@@ -291,6 +291,56 @@ func (r *Reconciler) creditedNotDelivered(ctx context.Context, rep *Report) erro
 	}
 	if err := r.settle(ctx, lifecycle.TaskCreditedNotDelivered, bad, rep, "the event reached every endpoint that asked for it"); err != nil {
 		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// closeDeliveredFailures follows the tasks a given-up delivery opened: it re-drives the
+// delivery (the same bounded way as a credited event) and closes the task once it is delivered.
+func (r *Reconciler) closeDeliveredFailures(ctx context.Context, rep *Report) error {
+	tasks, err := r.Store.Tasks(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, t := range tasks {
+		if t.Type != events.TaskDeliveryFailed || t.Status != lifecycle.TaskOpen {
+			continue
+		}
+		var id int64
+		if _, err := fmt.Sscanf(t.Detail, "delivery %d of", &id); err != nil {
+			continue
+		}
+		ds, err := r.Store.Deliveries(ctx, events.Filter{ID: id})
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if len(ds) != 1 {
+			continue
+		}
+		switch ds[0].Status {
+		case events.Delivered:
+			if err := r.Store.CloseTask(ctx, t.ID, "the delivery was retried and delivered", r.now()); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			rep.Closed++
+		case events.Failed:
+			// Any failed delivery of a credited deposit's events is re-driven, not only the
+			// credited event: a shop waits on payment_intent.paid.
+			if r.lastRedrive == nil {
+				r.lastRedrive = map[int64]time.Time{}
+			}
+			if last, seen := r.lastRedrive[id]; !seen || r.now().Sub(last) >= orDefault(r.RedriveAfter, 10*time.Minute) {
+				if _, err := r.Store.Retry(ctx, id, r.now()); err != nil && !errors.Is(err, events.ErrConflict) {
+					errs = append(errs, fmt.Errorf("retry delivery %d: %w", id, err))
+				} else if err == nil {
+					r.lastRedrive[id] = r.now()
+					rep.Redriven++
+				}
+			}
+		}
 	}
 	return errors.Join(errs...)
 }
