@@ -22,6 +22,10 @@
 //	                             "off" runs the watcher alone)
 //	MANIVARD_WEBHOOK_ALLOW_PRIVATE  "1" lets webhooks go to loopback and private addresses
 //	                             (local development and compose); by default they are refused
+//	MANIVARD_WEBHOOK_MAX_ATTEMPTS  attempts before a delivery fails (default 8)
+//	MANIVARD_WEBHOOK_BACKOFF     wait after the first failed attempt, a Go duration such as 2s;
+//	                             it doubles each time, at most 1h (default 10s). The demo
+//	                             scripts shorten both so a failure shows in seconds.
 //	MANIVARD_DEMO_ASSETS         testnet only: CODE=SECRET,... issuer secret seeds of assets
 //	                             the page can send to an account on request (5 units each),
 //	                             so a visitor can watch Umbra refuse them; unset turns it off.
@@ -76,6 +80,9 @@ type config struct {
 	DemoAssets  string // CODE=SECRET,...; testnet only
 	// WebhookAllowPrivate lets webhooks reach loopback and private addresses.
 	WebhookAllowPrivate bool
+	// WebhookMaxAttempts and WebhookBackoff tune delivery retries; zero keeps the defaults.
+	WebhookMaxAttempts int
+	WebhookBackoff     time.Duration
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -94,6 +101,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 		c.WebhookAllowPrivate = true
 	default:
 		return c, fmt.Errorf("MANIVARD_WEBHOOK_ALLOW_PRIVATE is %q: set 1 or leave it unset", v)
+	}
+	if v := getenv("MANIVARD_WEBHOOK_MAX_ATTEMPTS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return c, fmt.Errorf("MANIVARD_WEBHOOK_MAX_ATTEMPTS is %q: a whole number of at least 1", v)
+		}
+		c.WebhookMaxAttempts = n
+	}
+	if v := getenv("MANIVARD_WEBHOOK_BACKOFF"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return c, fmt.Errorf("MANIVARD_WEBHOOK_BACKOFF is %q: a positive duration such as 2s", v)
+		}
+		c.WebhookBackoff = d
 	}
 	if c.HTTPAddr == "off" {
 		c.HTTPAddr = ""
@@ -226,6 +247,18 @@ func run(ctx context.Context, log *slog.Logger) error {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		log.Warn("webhooks may go to loopback and private addresses (MANIVARD_WEBHOOK_ALLOW_PRIVATE=1)")
 	}
+	if cfg.WebhookMaxAttempts > 0 {
+		dispatcher.MaxAttempts = cfg.WebhookMaxAttempts
+	}
+	if base := cfg.WebhookBackoff; base > 0 {
+		dispatcher.Backoff = func(n int) time.Duration {
+			d := base
+			for i := 1; i < n && d < time.Hour; i++ {
+				d *= 2
+			}
+			return min(d, time.Hour)
+		}
+	}
 	machine.OnChange = func(lifecycle.Deposit) { nudge() }
 	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log}
 	w := &watcher.Watcher{
@@ -247,7 +280,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {

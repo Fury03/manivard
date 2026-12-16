@@ -1,6 +1,6 @@
 // Deposits: the list the operator works from, and one deposit's full record.
 import {
-  state, h, mount, api, short, richText, when, absolute, status, depositStates, deliveryStates, waitingStates, stateName,
+  state, h, mount, api, postJSON, go, short, richText, when, absolute, status, depositStates, deliveryStates, waitingStates, stateName,
   command, errorBox, loading, assetCell, txLink, crumb, facts, liveLabel, onLive, every, debounce, rowNav,
   explorer,
 } from "./lib.js";
@@ -163,11 +163,33 @@ function refundPanel(d) {
   if (d.state !== "quarantined") return null;
   const cmd = `stellar contract invoke --network testnet --source ADMIN_KEY --id ${state.config.contract} -- \\\n` +
     `  refund --asset ${d.asset_contract} --to ${d.from} --amount ${d.amount} \\\n  --deposit_ref ${d.deposit_ref}`;
+  const operator = h("input", { type: "text", id: "rf-operator", autocomplete: "off", value: localStorage.getItem("manivard.operator") || "" });
+  const tx = h("input", { type: "text", id: "rf-tx", autocomplete: "off", spellcheck: "false", placeholder: "64-character transaction hash" });
+  const err = h("div", { "aria-live": "polite" });
+  const submit = h("button", { type: "submit", class: "btn primary" }, "Record the refund");
+  const form = h("form", { class: "inline", novalidate: true },
+    h("div", {}, h("label", { for: "rf-operator" }, "Your name"), operator),
+    h("div", { style: "flex-basis:320px" }, h("label", { for: "rf-tx" }, "Refund transaction"), tx), submit);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!operator.value.trim()) { mount(err, h("p", { class: "field-error", role: "alert" }, "Enter your name, so the history shows who refunded it.")); operator.focus(); return; }
+    if (!/^[0-9a-fA-F]{64}$/.test(tx.value.trim())) { mount(err, h("p", { class: "field-error", role: "alert" }, "Paste the 64-character hash of the transaction that ran the refund.")); tx.focus(); return; }
+    submit.disabled = true;
+    try {
+      await postJSON(`/v1/deposits/${d.id}/refund`, { operator: operator.value.trim(), refund_tx: tx.value.trim() });
+      localStorage.setItem("manivard.operator", operator.value.trim());
+      go(location.pathname, { replace: true });
+    } catch (e2) {
+      mount(err, h("p", { class: "field-error", role: "alert" }, e2.message));
+      submit.disabled = false;
+    }
+  });
   return h("section", { class: "section", "aria-labelledby": "refund-h" },
     h("h2", { id: "refund-h" }, "Refund to the sender"),
-    h("p", { class: "notice" },
-      "A refund button here is not connected yet. Run this with the admin key; the contract refuses a second refund of the same deposit."),
-    command(cmd));
+    h("ol", { class: "plain" },
+      h("li", {}, "Run the contract's refund with the admin key. Manivard does not hold that key."),
+      h("li", {}, "Record the transaction here. The deposit moves to refunded and the journal entry is written. The contract refuses a second refund of the same deposit.")),
+    command(cmd), form, err);
 }
 
 function decisionBlock(dec) {
