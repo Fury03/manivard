@@ -6,11 +6,25 @@ import (
 	"testing"
 )
 
-func TestZeroVector(t *testing.T) {
-	// CAP-84 example: contract id and mux id all zero. Starts with W by the 0xb0 version byte.
-	got := EncodeMuxed([32]byte{}, 0)
-	if !strings.HasPrefix(got, "W") || len(got) != 69 {
-		t.Fatalf("got %q (len %d)", got, len(got))
+// Vectors checked against Stellar CLI 30.0.1: `stellar strkey zero muxed_contract` and
+// `stellar strkey decode <W...>`. The last one is the M1 testnet deposit contract.
+func TestCLIVectors(t *testing.T) {
+	cases := []struct {
+		contract [32]byte
+		id       uint64
+		want     string
+	}{
+		{[32]byte{}, 0, "WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADCKU"},
+		{[32]byte{0xab, 1, 2}, 12345, "WCVQCAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQHHYJU"},
+	}
+	for _, c := range cases {
+		if got := EncodeMuxed(c.contract, c.id); got != c.want {
+			t.Errorf("EncodeMuxed(%x, %d) = %s, want %s", c.contract[:3], c.id, got, c.want)
+		}
+	}
+	got, err := Derive("CAFZ5R2RLDRPTD6DOU6OTY64TUZYMJ7KNRJCQH2TKFQMFCVABYPLRFNU", 1001)
+	if want := "WAFZ5R2RLDRPTD6DOU6OTY64TUZYMJ7KNRJCQH2TKFQMFCVABYPLQAAAAAAAAAAD5HXP2"; err != nil || got != want {
+		t.Errorf("Derive = %s, %v, want %s", got, err, want)
 	}
 }
 
