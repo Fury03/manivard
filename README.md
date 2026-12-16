@@ -54,7 +54,7 @@ Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
 |---|---|---|
 | Stellar CLI | 30.0.1 | `.github/workflows/ci.yml` (release binary, SHA-256 checked); check with `stellar --version` |
 | soroban-sdk | 30.0.0 | `contracts/deposit/Cargo.toml` and `Cargo.lock` |
-| Go | 1.22 or newer | `go.mod` |
+| Go | 1.22 or newer to build (`go.mod`); CI and staticcheck use 1.26 | `go.mod`, `.github/workflows/ci.yml` |
 | staticcheck | 2026.2.2 | `.github/workflows/ci.yml` |
 | Plumbline | v0.1.0 | `.github/workflows/ci.yml` |
 
