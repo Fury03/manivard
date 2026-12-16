@@ -78,6 +78,8 @@ type config struct {
 	HTTPAddr    string // "" serves no UI
 	Network     string // "testnet" or "public", for explorer links
 	DemoAssets  string // CODE=SECRET,...; testnet only
+	// OperatorToken guards recording refunds and sweeps; empty leaves them open.
+	OperatorToken string
 	// WebhookAllowPrivate lets webhooks reach loopback and private addresses.
 	WebhookAllowPrivate bool
 	// WebhookMaxAttempts and WebhookBackoff tune delivery retries; zero keeps the defaults.
@@ -87,13 +89,14 @@ type config struct {
 
 func loadConfig(getenv func(string) string) (config, error) {
 	c := config{
-		DatabaseURL: getenv("DATABASE_URL"),
-		Contract:    getenv("MANIVARD_CONTRACT"),
-		RPCURL:      orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
-		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
-		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
-		HTTPAddr:    orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
-		DemoAssets:  getenv("MANIVARD_DEMO_ASSETS"),
+		DatabaseURL:   getenv("DATABASE_URL"),
+		Contract:      getenv("MANIVARD_CONTRACT"),
+		RPCURL:        orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
+		Passphrase:    orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
+		AssayURL:      getenv("MANIVARD_ASSAY_URL"),
+		HTTPAddr:      orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
+		DemoAssets:    getenv("MANIVARD_DEMO_ASSETS"),
+		OperatorToken: getenv("MANIVARD_OPERATOR_TOKEN"),
 	}
 	switch v := getenv("MANIVARD_WEBHOOK_ALLOW_PRIVATE"); v {
 	case "", "0":
@@ -280,7 +283,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine, OperatorToken: cfg.OperatorToken}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {

@@ -50,6 +50,9 @@ type Server struct {
 	WakeDispatcher func()
 	// Machine, if set, records refunds an operator made on chain.
 	Machine *lifecycle.Machine
+	// OperatorToken, if set, is required (as a bearer token) to record a refund or a sweep.
+	// Empty leaves those routes open, which is only for local runs.
+	OperatorToken string
 	// Reconciler, if set, serves the reconciliation endpoints.
 	Reconciler *reconciliation.Reconciler
 	// Static is the web UI, served at /.
@@ -66,7 +69,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/deposits", s.deposits)
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
-	mux.HandleFunc("POST /v1/deposits/{id}/refund", s.recordRefund)
+	mux.HandleFunc("POST /v1/deposits/{id}/refund", s.operator(s.recordRefund))
+	mux.HandleFunc("POST /v1/treasury/sweeps", s.operator(s.recordSweep))
 	mux.HandleFunc("GET /v1/reconciliation-tasks", s.listTasks)
 	mux.HandleFunc("POST /v1/reconciliation/run", s.runReconciliation)
 	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)

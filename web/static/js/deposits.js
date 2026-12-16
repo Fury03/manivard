@@ -165,18 +165,21 @@ function refundPanel(d) {
     `  refund --asset ${d.asset_contract} --to ${d.from} --amount ${d.amount} \\\n  --deposit_ref ${d.deposit_ref}`;
   const operator = h("input", { type: "text", id: "rf-operator", autocomplete: "off", value: localStorage.getItem("manivard.operator") || "" });
   const tx = h("input", { type: "text", id: "rf-tx", autocomplete: "off", spellcheck: "false", placeholder: "64-character transaction hash" });
+  const token = h("input", { type: "password", id: "rf-token", autocomplete: "off", value: sessionStorage.getItem("manivard.token") || "" });
+  const tokenHeader = (t) => { t = t.trim(); if (t) sessionStorage.setItem("manivard.token", t); return t ? { Authorization: `Bearer ${t}` } : {}; };
   const err = h("div", { "aria-live": "polite" });
   const submit = h("button", { type: "submit", class: "btn primary" }, "Record the refund");
   const form = h("form", { class: "inline", novalidate: true },
     h("div", {}, h("label", { for: "rf-operator" }, "Your name"), operator),
-    h("div", { style: "flex-basis:320px" }, h("label", { for: "rf-tx" }, "Refund transaction"), tx), submit);
+    h("div", { style: "flex-basis:320px" }, h("label", { for: "rf-tx" }, "Refund transaction"), tx),
+    h("div", {}, h("label", { for: "rf-token" }, "Operator token (if this server asks for one)"), token), submit);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!operator.value.trim()) { mount(err, h("p", { class: "field-error", role: "alert" }, "Enter your name, so the history shows who refunded it.")); operator.focus(); return; }
     if (!/^[0-9a-fA-F]{64}$/.test(tx.value.trim())) { mount(err, h("p", { class: "field-error", role: "alert" }, "Paste the 64-character hash of the transaction that ran the refund.")); tx.focus(); return; }
     submit.disabled = true;
     try {
-      await postJSON(`/v1/deposits/${d.id}/refund`, { operator: operator.value.trim(), refund_tx: tx.value.trim() });
+      await api(`/v1/deposits/${d.id}/refund`, { method: "POST", headers: { "Content-Type": "application/json", ...tokenHeader(token.value) }, body: JSON.stringify({ operator: operator.value.trim(), refund_tx: tx.value.trim() }) });
       localStorage.setItem("manivard.operator", operator.value.trim());
       go(location.pathname, { replace: true });
     } catch (e2) {
