@@ -22,13 +22,14 @@ focused session each; the dates are targets, the order is the rule.
 
 ## Status, Dec 16
 
-Done: repo scaffold, `internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the
-M1 testnet transfers. **M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
+Done: repo scaffold, CI workflow (each step run locally), UI skill vendored, prior-work search,
+`internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the M1 testnet transfers. **M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
 
 Not done, next in order:
 
 1. Rest of M1: try a wallet send through Stellar Wallets Kit, and check the Sozu faucet's USDC issuer.
-2. Rest of M0: CI workflow, `docs/prior-work.md`, vendoring the UI skill, pinned versions in the README.
+2. Rest of M0: see CI green on GitHub (it runs on every push), then on `main`; check `/anti-ai-frontend-ui` loads
+   in a new session; search the DoraHacks Builds tab for prior work.
 3. M2: sweep and refund in `contracts/deposit`.
 
 Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
@@ -52,12 +53,12 @@ Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
 - CI: Go build, vet, staticcheck, test; `cargo test`, `cargo clippy`; Plumbline on `contracts/`; gitleaks.
 
 **Done when**
-- [ ] `plan.md`, `CLAUDE.md`, `milestones.md` are in the repo
+- [x] `plan.md`, `CLAUDE.md`, `milestones.md` are in the repo
 - [ ] CI runs green on `main`, including the Plumbline step
 - [ ] `/anti-ai-frontend-ui` is available in a Claude Code session opened in the repo
-- [ ] README states Assay is earlier work used as a dependency, not copied
-- [ ] `docs/prior-work.md` lists what the Ecosystem DB search found, with links
-- [ ] Pinned versions in the README match `stellar --version`, `Cargo.lock` and `go.mod`
+- [x] README states Assay is earlier work used as a dependency, not copied
+- [x] `docs/prior-work.md` lists what the Ecosystem DB search found, with links
+- [x] Pinned versions in the README match `stellar --version`, `Cargo.lock` and `go.mod`
 
 ## M1: W- address spike and go/no-go (Dec 15 to Dec 16 21:00)
 

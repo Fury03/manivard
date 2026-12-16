@@ -50,4 +50,24 @@ Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
 
 ## Pinned versions
 
-To be confirmed against `stellar --version`, `Cargo.lock` and `go.mod` (see milestones.md M0).
+| Tool | Version | Where it is pinned |
+|---|---|---|
+| Stellar CLI | 30.0.1 | `.github/workflows/ci.yml` (release binary, SHA-256 checked); check with `stellar --version` |
+| soroban-sdk | 30.0.0 | `contracts/deposit/Cargo.toml` and `Cargo.lock` |
+| Go | 1.22 or newer | `go.mod` |
+| staticcheck | 2026.2.2 | `.github/workflows/ci.yml` |
+| Plumbline | v0.1.0 | `.github/workflows/ci.yml` |
+
+The network runs Protocol 30 on testnet (RPC `getVersionInfo`). `go-stellar-sdk` and the JS SDK are not
+dependencies yet; they get pinned when the watcher and SDK land.
+
+Install the Stellar CLI from the prebuilt release binary
+(https://github.com/stellar/stellar-cli/releases/tag/v30.0.1). `cargo install` works too but compiles for a long
+time. soroban-sdk 30 builds a contract only through `stellar contract build`, not plain `cargo build`.
+
+## Checks
+
+```bash
+go vet ./... && staticcheck ./... && go test ./...
+cd contracts/deposit && cargo test && cargo clippy --all-targets -- -D warnings && stellar contract build
+```
