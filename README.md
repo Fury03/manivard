@@ -37,7 +37,7 @@ Status: early. Working on testnet:
 - Signed webhooks from a transactional outbox, with retries, an attempt log and a failure task, and a Go SDK
   (`sdk/go`); see "Webhooks and the Go SDK".
 
-Does not work yet: reconciliation and the intelligence layer are not built, and `/v1` has no authentication. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
+Does not work yet: the intelligence layer is not built, reconciliation covers two mismatches only (see `docs/deposit-lifecycle.md` section 10), and `/v1` has no authentication. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
 states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
 [docs/security.md](docs/security.md).
 

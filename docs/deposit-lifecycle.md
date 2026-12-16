@@ -233,10 +233,26 @@ Tests: `TestKillDispatcherMidDelivery` (a dispatcher killed with a request in fl
 receiver answered: every event delivered, duplicates only with the same id and body), `TestDeadEndpointKeepsCredit`,
 `TestSubscriptionScope`, `TestPublicAddresses`, and the SDK's `TestShopFlow`, which verifies real signed webhooks.
 
-## 10. What is not built yet
+## 10. Reconciliation
+
+`internal/reconciliation` makes a pass every 30 s (and on `POST /v1/reconciliation/run`). Each mismatch becomes one
+open task per type and deposit (`reconciliation_tasks`, unique while open); a re-drive fixes what is safe to repeat and
+the task is closed, with a resolution, when the mismatch is gone.
+
+| Task | Found when | Re-drive |
+|---|---|---|
+| `verified_not_credited` | a deposit has been `verified`, `credit_pending` or `credit_failed` for 2 minutes | the lifecycle's own credit step; the journal's unique key makes a second credit impossible |
+| `credited_not_delivered` | a credited deposit's `deposit.credited` event failed to reach a subscriber that asked for it (or was never queued) | retry the failed delivery with the same event id, at most once per 10 minutes; a receiver that already has the event ignores it |
+
+The reconciler never edits a balance or a journal row, and a webhook failure never reverses a credit.
+[`TestVerifiedNotCredited`, `TestCreditedNotDelivered`] Not covered yet: `observed_not_attributed` and
+`chain_balance_mismatch` (re-reading the chain), and closing `webhook_delivery_failed` tasks when an operator retry
+delivers.
+
+## 11. What is not built yet
 
 - Reading the contract's `refund` and `sweep` events back into the lifecycle (M7). The `refunded` transition and its
   entry exist and are tested; the operator still runs the refund with the Stellar CLI.
-- The reconciler (M7). Tasks are written to `reconciliation_tasks` now; nothing works through them yet.
+- Reconciliation against the chain itself (`chain_balance_mismatch`).
 - Authentication on `/v1`. The API is open, which is acceptable on testnet only: anyone who can reach it can read
   deposits and add webhook subscriptions.

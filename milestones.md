@@ -244,8 +244,8 @@ result here.
 **Done when**
 - [ ] Case 1 success, case 2 quarantine and refund, case 3 webhook down then recovered, each with testnet tx hashes
       in the README
-- [ ] Reconciliation finds a planted `credited_not_delivered` and a `verified_not_credited` and closes them safely
-      (tests)
+- [x] Reconciliation finds a planted `credited_not_delivered` and a `verified_not_credited` and closes them safely
+      (tests: `internal/reconciliation`)
 
 ## M8: Manivard Intelligence (Dec 23 to Dec 24)
 

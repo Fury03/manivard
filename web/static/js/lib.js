@@ -45,6 +45,7 @@ const glyphs = {
   external: ["M14 4h6v6", "M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],
   close: ["M6 6l12 12", "M18 6L6 18"],
   back: ["M15 5l-7 7 7 7"],
+  reconcile: ["M4 12a8 8 0 0 1 14-5", "M18 3v4h-4", "M20 12a8 8 0 0 1-14 5", "M6 21v-4h4"],
 };
 
 export function icon(name, size = 20) {
