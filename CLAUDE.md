@@ -73,7 +73,7 @@ internal/webhook/         signed webhook delivery with retries
 internal/address/         W- address derivation from contract id + user id
 sdk/go/                   CreatePaymentIntent, GetDeposit, VerifyWebhook, NewAddress
 examples/marketplace/     separate demo shop, a customer of Manivard, built on sdk/go
-docs/                     prior-work.md, security.md, deposit-lifecycle.md (M5), intelligence.md (M8), ui-qa.md (M10)
+docs/                     prior-work.md, security.md, deposit-lifecycle.md (M5), umbra.md, intelligence.md (M8), ui-qa.md (M10)
 web/                      operator console and customer top-up pages (plain HTML/CSS/JS, embedded with go:embed)
 scripts/                  deploy, seed, trap-asset setup
 docker-compose.yml        manivardd + postgres + assay + web

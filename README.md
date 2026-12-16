@@ -9,7 +9,21 @@ detects each deposit and attributes it by its id; **Umbra** checks it against a 
 and Assay's asset safety evidence, and decides credit, hold, quarantine or refund; an append-only, balanced journal
 credits it exactly once; and payment intents give each order its own `W...` address and say when it is paid.
 
-*Manivard watches every deposit. Umbra casts out the bad ones.*
+*Intelligent deposit infrastructure: observe, attribute, evaluate, reconcile, understand, orchestrate.*
+
+| | What it does | Where |
+|---|---|---|
+| Observe | Detect incoming transfers and normalise the chain's events | `internal/watcher` |
+| Attribute | Identify the customer and the payment (the `W...` address carries the id) | `internal/address`, `internal/deposits` |
+| Evaluate | Umbra applies an acceptance policy to evidence; it explains which requirement decided | `internal/umbra`, [docs/umbra.md](docs/umbra.md) |
+| Reconcile | Keep an append-only, balanced record and re-drive failures safely | `internal/ledger`, `internal/reconciliation` |
+| Understand | Explain anomalies and decisions (planned, optional, read-only) | not built yet |
+| Orchestrate | Signed, retried webhooks for the application's own backend | `internal/events`, `sdk/go` |
+
+It is built for developers: an API and a Go SDK first, with the operator console for the people running the
+payments. Today it supports Stellar only, with explicit per-asset allow lists; it does not claim to be
+chain-agnostic or to accept arbitrary assets. Whether it is better than building this yourself, or than an
+existing provider, has not been tested against alternatives; the claims below are the ones you can run.
 
 **Hosted demo (testnet):** https://manivard.fly.dev, on Fly.io, deployed Dec 16. On it, payment intent
 `pi_ea975fe8195e76feb9c0992c1a66a237` was paid 0.5 Circle testnet USDC in tx
@@ -243,8 +257,8 @@ Both names describe what the parts do.
 
 - **Manivard** joins Máni, the moon in Norse myth, with vörðr, a guardian or watcher: "moon guardian". I chose it
   for the part that keeps watch. It watches every deposit sent to a `W...` address and records whose it is.
-- **Umbra** is the darkest part of a shadow. I chose it for the part that holds back bad deposits: a quarantined
-  asset is kept out of the user's balance and is never swept to the treasury.
+- **Umbra** is the darkest part of a shadow. I chose it for the part that keeps unsafe deposits out of a balance: a
+  deposit that fails the policy is held or quarantined, kept out of the user's balance, and never swept to the treasury.
 
 ## How I use Assay and Plumbline
 

@@ -70,6 +70,12 @@ Manivard makes deposit processing **observable, verifiable, recoverable and prog
 
 ### Who it is for
 
+Primary customer: **developers** integrating deposit processing through the API and Go SDK, with the operator console
+for the people who run the payments. Any application that accepts blockchain payments has the same underlying
+problem (exchanges, marketplaces, remittance, subscription and agent platforms); none of them needs Manivard to
+understand the rest of its business. Manivard supports Stellar only, with explicit allow lists, and does not claim to
+be universal.
+
 Beachhead: **Stellar fintechs and marketplaces** (a Nigerian on-ramp or exchange remains the worked example for
 market numbers). Payment platforms, subscription platforms and agent platforms are the next segments, named in the
 README as direction only. No industry verticals in the hackathon build.
@@ -331,7 +337,11 @@ reviewers.
 
 Stage 1 **Core**: attribution, intents, Umbra and Assay, journal, webhooks, reconciliation. Stage 2
 **Intelligence**: statistical anomalies, analytics, voice as a thin layer over the same tools. Stage 3 **Network**:
-public SDKs, configurable policies, orchestration, agent-compatible payment interfaces. The moat is the combination:
+public SDKs, configurable policies, orchestration, agent-compatible payment interfaces. Chain boundaries: the
+deposit model (intents, lifecycle, journal, events, Umbra's decision record) does not mention a chain, while the
+watcher, the `W...` address derivation, the asset identifiers and the contract are Stellar-specific. A second chain
+would be a new adapter behind the watcher's `Source` and a new address scheme; it is a direction, not built, and
+nothing here should be read as multi-chain support. The moat is the combination:
 financial correctness, verifiable risk evidence, grounded operational intelligence and one integration for
 developers.
 
