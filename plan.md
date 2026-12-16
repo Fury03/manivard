@@ -7,6 +7,7 @@ deadline is what gets judged.**
 **Builder:** solo, Lagos. GitHub `Fury03`. **Target:** 93+ on the judges' scale.
 
 > **Manivard: intelligent deposit infrastructure for Stellar.**
+> Every customer and every payment gets its own CAP-84 muxed contract address (`W...`, Protocol 30): no memos.
 > Know who paid. Know what they paid for. Know whether the deposit can be trusted. Know what happens next.
 >
 > Manivard watches every deposit. Umbra casts out the bad ones.
