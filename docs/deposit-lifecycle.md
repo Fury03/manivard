@@ -85,7 +85,7 @@ Each one has a test; the test names are in brackets.
    the `operator` actor has that transition, and the review's author and reason are stored on it.
    [`TestQuarantineNeedsOperatorReview`]
 3. **A webhook failure never reverses a credit.** Delivery reads the outbox; it has no path to a state change or a
-   journal entry. (Tested with the dispatcher in M6.)
+   journal entry. (`TestDeadEndpointKeepsCredit` in `internal/events`.)
 4. **A repeated observation never creates a financial entry.** A second observation of a stored deposit changes
    nothing but the watcher's cursor. [`TestReplay100GivesOneCredit`]
 5. **Missing or stale evidence never becomes `verified`; it is `held`.** Umbra checks each piece of evidence's age
@@ -184,7 +184,8 @@ Fail closed: any error, timeout, unknown asset, missing evidence or evidence old
 
 ## 8. Events
 
-Written to `outbox_events` in the same transaction as the change that caused them (delivery is M6):
+Written to `outbox_events` in the same transaction as the change that caused them, and delivered as signed webhooks
+(section 9):
 
 | Transition into | Event |
 |---|---|
@@ -201,12 +202,41 @@ Written to `outbox_events` in the same transaction as the change that caused the
 | intent becomes `expired` | `payment_intent.expired` |
 
 `unattributed`, `credit_pending` and `credit_failed` write no event of their own; the reconciler's task (M7) is what
-reports them.
+reports them. A webhook delivery that gives up writes `webhook.delivery_failed` (section 9).
 
-## 9. What is not built yet
+The outbox is append-only in Postgres, like the journal.
 
-- The outbox dispatcher and signed webhooks (M6). Events are written now, delivered later.
+## 9. Webhooks
+
+`internal/events` delivers the outbox. A subscription (`POST /v1/webhook-subscriptions`, a URL and optional event
+types) receives the events written after it was made.
+
+1. **Fan-out.** The dispatcher makes one delivery per (event, subscription), with a unique key on the pair, and marks
+   the event fanned out in the same transaction. Running it twice, or two dispatchers at once, makes no second
+   delivery.
+2. **Claim.** Due deliveries are leased for 30 s (`FOR UPDATE SKIP LOCKED`). If the dispatcher dies mid-request,
+   nothing is recorded; the lease runs out and the same event, same id and same body, is sent again. Delivery is
+   at least once: receivers de-duplicate on the event id.
+3. **Send.** `POST` with `Manivard-Event-Id`, `Manivard-Event-Type` and
+   `Manivard-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`. A 2xx answer delivers it.
+4. **Record.** Every attempt is a row in `webhook_attempts` (append-only): status code or error, duration.
+5. **Retry.** After a failure, wait 10 s, doubling, at most 1 h. After 8 attempts (about 21 minutes) the delivery is
+   `failed`, and the same transaction opens a `webhook_delivery_failed` reconciliation task and writes a
+   `webhook.delivery_failed` event (not sent to the subscription that failed). `POST
+   /v1/webhook-deliveries/{id}/retry` sends a failed delivery once more.
+6. **Never touches money.** The dispatcher reads the outbox and writes only deliveries, attempts, tasks and events.
+
+`manivardd` refuses to send webhooks to loopback, private, link-local and similar addresses, checked on the address
+it actually dials. `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` lifts that for local development.
+
+Tests: `TestKillDispatcherMidDelivery` (a dispatcher killed with a request in flight, and two crashes after the
+receiver answered: every event delivered, duplicates only with the same id and body), `TestDeadEndpointKeepsCredit`,
+`TestSubscriptionScope`, `TestPublicAddresses`, and the SDK's `TestShopFlow`, which verifies real signed webhooks.
+
+## 10. What is not built yet
+
 - Reading the contract's `refund` and `sweep` events back into the lifecycle (M7). The `refunded` transition and its
   entry exist and are tested; the operator still runs the refund with the Stellar CLI.
 - The reconciler (M7). Tasks are written to `reconciliation_tasks` now; nothing works through them yet.
-- Authentication on `/v1`. The API is open, which is acceptable on testnet only.
+- Authentication on `/v1`. The API is open, which is acceptable on testnet only: anyone who can reach it can read
+  deposits and add webhook subscriptions.

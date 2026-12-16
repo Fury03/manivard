@@ -26,8 +26,10 @@ Status: early. Working on testnet:
   be replayed. Under the default policy (`manivard-testnet` v2) Umbra asks a self-run `assay serve` first and falls
   back to the issuer's Horizon flags when Assay cannot answer.
 
-Does not work yet: webhooks, reconciliation and the
-intelligence layer are not built. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
+- Signed webhooks from a transactional outbox, with retries, an attempt log and a failure task, and a Go SDK
+  (`sdk/go`); see "Webhooks and the Go SDK".
+
+Does not work yet: reconciliation and the intelligence layer are not built, and `/v1` has no authentication. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
 states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
 [docs/security.md](docs/security.md).
 
@@ -118,8 +120,9 @@ testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor
 backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen files in `internal/umbra/policies`; default
 `manivard-testnet/v2`, which allows XLM and Circle's testnet USDC),
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
-(see "Demo exchange") and `MANIVARD_HORIZON_URL`
-(where issuer flags are read; default SDF's Horizon for the network, `off` to skip).
+(see "Demo exchange"), `MANIVARD_HORIZON_URL`
+(where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
+`MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development).
 
 How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
 id from the event's `to_muxed_id`, and accepts an event only from the SAC that the event's asset name derives to, so
@@ -135,6 +138,32 @@ does not (it answers "method not found"), so on testnet it runs on `getEvents`.
 that, the deposits in the gap cannot be read from that RPC any more. It logs an error on start when its cursor is
 older than the oldest ledger the RPC keeps; those deposits have to be reconciled from another source, such as a
 history archive or an indexer. That is not built.
+
+## Webhooks and the Go SDK
+
+Every state change writes its events to an outbox in the same Postgres transaction. `manivardd` delivers them to
+webhook subscriptions, signed, at least once, and records every attempt. The full rules are in
+[docs/deposit-lifecycle.md](docs/deposit-lifecycle.md), section 9.
+
+```bash
+curl -X POST localhost:8080/v1/webhook-subscriptions -H 'content-type: application/json' \
+  -d '{"url":"https://shop.example/hooks/manivard","event_types":["payment_intent.paid","deposit.credited"]}'
+```
+
+The answer carries the subscription's `secret` once. Each request has `Manivard-Event-Id` (de-duplicate on it),
+`Manivard-Event-Type` and `Manivard-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`. Read a
+deposit's deliveries in `GET /v1/deposits/{id}` (`webhooks`), one delivery and its attempts in
+`GET /v1/webhook-deliveries/{id}`, and send a failed one again with `POST /v1/webhook-deliveries/{id}/retry`. A
+failed delivery never changes the deposit: a credit stays credited. Webhooks to loopback and private addresses are
+refused unless `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1`.
+
+The Go SDK (`go get github.com/Fury03/manivard/sdk/go`, package `manivard`) wraps this: `CreatePaymentIntent`,
+`GetPaymentIntent`, `GetDeposit`, `CreateWebhookSubscription`, `RetryWebhookDelivery`, `VerifyWebhook`,
+`WebhookHandler` and `NewAddress`. [`sdk/go/example_test.go`](sdk/go/example_test.go) is a shop in about 40 lines;
+`TestShopFlow` runs that integration against a real API and dispatcher and verifies the signed webhooks.
+
+Tests: `go test ./internal/events/ ./sdk/go/` (`TestKillDispatcherMidDelivery`, `TestDeadEndpointKeepsCredit`,
+`TestShopFlow`); with `MANIVARD_TEST_DATABASE_URL` set they also run on Postgres.
 
 ## Demo exchange
 

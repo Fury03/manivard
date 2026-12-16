@@ -219,10 +219,10 @@ Order rule: **core before reliability before intelligence.** Each milestone ends
   CI.
 
 **Done when**
-- [ ] Kill the dispatcher mid-delivery and restart: every event delivered, none lost, receivers see duplicates only
+- [x] Kill the dispatcher mid-delivery and restart: every event delivered, none lost, receivers see duplicates only
       with the same event id (test)
-- [ ] A credit with a dead webhook endpoint stays credited; deliveries recorded as failed (test)
-- [ ] SDK example verifies a real signed webhook in a test
+- [x] A credit with a dead webhook endpoint stays credited; deliveries recorded as failed (test)
+- [x] SDK example verifies a real signed webhook in a test
 
 ### Checkpoint, Dec 21 21:00: is the core real?
 
