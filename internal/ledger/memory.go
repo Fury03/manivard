@@ -36,6 +36,7 @@ type Memory struct {
 	records  []DecisionRecord
 	events   []lifecycle.Event
 	tasks    []lifecycle.Task
+	wh       webhookState
 	now      func() time.Time
 }
 

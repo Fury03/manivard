@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
+	"github.com/Fury03/manivard/internal/events"
 )
 
 var schemaSeq atomic.Int64
@@ -124,7 +125,27 @@ func seed(t *testing.T, p *Postgres) int64 {
 func TestPostgresEnforcesTheRules(t *testing.T) {
 	p, conn := testSchema(t, len(migrations))
 	ctx := context.Background()
+	sub, err := events.NewSubscription("https://shop.example/hooks", nil, "whsec_x", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateSubscription(ctx, sub); err != nil {
+		t.Fatal(err)
+	}
 	id := seed(t, p)
+	if _, err := conn.Exec(ctx, `INSERT INTO outbox_events (id, type, deposit_id, data, created_at) VALUES ('evt_rules', 'deposit.credited', $1, '{}', now())`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.FanOut(ctx, time.Now(), 100); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := p.Claim(ctx, time.Now(), time.Minute, 1)
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("claim: %v %v", jobs, err)
+	}
+	if err := p.Finish(ctx, events.Attempt{DeliveryID: jobs[0].Delivery.ID, N: 1, At: time.Now(), StatusCode: 200}, events.Outcome{Delivered: true}); err != nil {
+		t.Fatal(err)
+	}
 	refused := func(what, sql string, args ...any) {
 		t.Helper()
 		tx, err := conn.Begin(ctx)
@@ -143,7 +164,7 @@ func TestPostgresEnforcesTheRules(t *testing.T) {
 	}
 	refused("illegal transition", `INSERT INTO deposit_transitions (deposit_id, from_state, to_state, actor, reason) VALUES ($1, 'unattributed', 'credited', 'ledger', 'x')`, id)
 	refused("watcher crediting", `INSERT INTO deposit_transitions (deposit_id, from_state, to_state, actor, reason) VALUES ($1, 'credit_pending', 'credited', 'watcher', 'x')`, id)
-	for _, table := range []string{"journal_entries", "journal_lines", "deposit_transitions"} {
+	for _, table := range []string{"journal_entries", "journal_lines", "deposit_transitions", "outbox_events", "outbox_fanned_out", "webhook_attempts"} {
 		refused("update "+table, `UPDATE `+table+` SET id = id`)
 		refused("delete "+table, `DELETE FROM `+table)
 		refused("truncate "+table, `TRUNCATE `+table+` CASCADE`)

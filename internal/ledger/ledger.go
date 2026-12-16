@@ -19,6 +19,7 @@ import (
 
 	"github.com/Fury03/manivard/internal/cursor"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
+	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/umbra"
 )
 
@@ -63,6 +64,8 @@ type DecisionRecord struct {
 // happens through the lifecycle.Store methods, each in one transaction.
 type Store interface {
 	lifecycle.Store
+	// events.Store keeps webhook subscriptions and deliveries next to the outbox.
+	events.Store
 	// Cursor returns the stored position, or ok false when there is none.
 	Cursor(ctx context.Context) (c Cursor, ok bool, err error)
 	// Advance moves the cursor to next if next is later.

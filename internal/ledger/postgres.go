@@ -28,6 +28,9 @@ var migration002 string
 //go:embed migrations/003_financial_core.sql
 var migration003 string
 
+//go:embed migrations/004_webhooks.sql
+var migration004 string
+
 // migrations run in order, each once, recorded in schema_migrations.
 var migrations = []struct {
 	version int
@@ -37,6 +40,7 @@ var migrations = []struct {
 	{1, "001_init", migration001},
 	{2, "002_users", migration002},
 	{3, "003_financial_core", migration003},
+	{4, "004_webhooks", migration004},
 }
 
 // Postgres is a Store in a Postgres database. Its cursor is kept under name, so one
