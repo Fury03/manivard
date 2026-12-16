@@ -1,0 +1,225 @@
+package api
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/ledger"
+	"github.com/Fury03/manivard/internal/umbra"
+)
+
+const (
+	contract = "CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K"
+	usdcID   = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+)
+
+func newServer(t *testing.T) (*Server, *httptest.Server) {
+	t.Helper()
+	usdc, _ := asset.Parse(usdcID)
+	s := &Server{
+		Store: ledger.NewMemory(), Contract: contract, Network: "testnet",
+		Allow: []asset.Asset{{}, usdc}, Hub: NewHub(),
+		Static: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Manivard</title>")}},
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	return s, srv
+}
+
+func getJSON(t *testing.T, url string, want int, out any) {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != want {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("GET %s: %d %s, want %d", url, resp.StatusCode, b, want)
+	}
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func record(t *testing.T, s *Server, tx string, user uint64, a string, amount int64, v umbra.Kind, reasons ...string) {
+	t.Helper()
+	d := ledger.Deposit{
+		TxHash: tx, EventIndex: 0, EventID: "0026959355098271744-0000000000", Ledger: 6276964,
+		ClosedAt: time.Date(2026, 12, 16, 8, 7, 54, 0, time.UTC), Contract: contract, Asset: a,
+		From: "GAS5Z4L5DFDU5C5ZOK7C4GPX5JFVIIDNGPXLDCTH7TPJOWY7HZYUFOH3", UserID: &user,
+		Amount: big.NewInt(amount), Verdict: v, Reasons: reasons,
+	}
+	if _, err := s.Store.Record(context.Background(), d, ledger.Cursor{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUserFlow(t *testing.T) {
+	s, srv := newServer(t)
+	resp, err := http.Post(srv.URL+"/api/users", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var u userResponse
+	_ = json.NewDecoder(resp.Body).Decode(&u)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated || u.ID != "10001" || !strings.HasPrefix(u.Address, "W") || len(u.Address) != 69 {
+		t.Fatalf("new user: %d %+v", resp.StatusCode, u)
+	}
+
+	record(t, s, strings.Repeat("a", 64), 10001, usdcID, 10_000_000, umbra.Credit, "on the allow list")
+	record(t, s, strings.Repeat("b", 64), 10001, "TRAP:GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K", 50_000_000,
+		umbra.Quarantine, "issuer can claw back")
+	record(t, s, strings.Repeat("c", 64), 10002, "native", 5, umbra.Credit, "allow list")
+
+	var got userResponse
+	getJSON(t, srv.URL+"/api/users/10001", http.StatusOK, &got)
+	if got.Address != u.Address || len(got.Balances) != 1 || got.Balances[0].Display != "1" ||
+		got.Balances[0].Asset.Code != "USDC" || len(got.Deposits) != 2 {
+		t.Fatalf("user: %+v", got)
+	}
+	if d := got.Deposits[0]; d.Verdict != "quarantine" || d.Asset.Code != "TRAP" || d.Display != "5" ||
+		d.TxURL != "https://stellar.expert/explorer/testnet/tx/"+strings.Repeat("b", 64) || d.Reasons[0] != "issuer can claw back" {
+		t.Fatalf("newest deposit: %+v", d)
+	}
+
+	getJSON(t, srv.URL+"/api/users/3001", http.StatusNotFound, nil)
+	getJSON(t, srv.URL+"/api/users/abc", http.StatusBadRequest, nil)
+
+	var queue []Deposit
+	getJSON(t, srv.URL+"/api/deposits", http.StatusOK, &queue)
+	if len(queue) != 1 || queue[0].Verdict != "quarantine" {
+		t.Fatalf("operator queue: %+v", queue)
+	}
+	getJSON(t, srv.URL+"/api/deposits?verdict=credit", http.StatusOK, &queue)
+	if len(queue) != 2 {
+		t.Fatalf("credits: %+v", queue)
+	}
+
+	var cfg configResponse
+	getJSON(t, srv.URL+"/api/config", http.StatusOK, &cfg)
+	if cfg.Contract != contract || len(cfg.Allow) != 2 || cfg.Allow[0].Code != "XLM" {
+		t.Fatalf("config: %+v", cfg)
+	}
+}
+
+func TestPages(t *testing.T) {
+	_, srv := newServer(t)
+	for _, p := range []string{"/", "/u/10001", "/ops"} {
+		resp, err := http.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.Contains(string(b), "<title>Manivard</title>") {
+			t.Errorf("%s: %d %s", p, resp.StatusCode, b)
+		}
+	}
+	if resp, _ := http.Get(srv.URL + "/nope"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("/nope: %d", resp.StatusCode)
+	}
+}
+
+func TestQR(t *testing.T) {
+	_, srv := newServer(t)
+	w := "WCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2COAAAAAAAAAALXFVJA"
+	resp, err := http.Get(srv.URL + "/api/qr?data=" + w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(string(b), "<svg") {
+		t.Fatalf("qr: %d %.80s", resp.StatusCode, b)
+	}
+	for _, bad := range []string{"", "hello", "<script>", strings.Repeat("W", 70), "w" + w[1:]} {
+		if resp, _ := http.Get(srv.URL + "/api/qr?data=" + bad); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("qr %q: %d", bad, resp.StatusCode)
+		}
+	}
+}
+
+func TestEvents(t *testing.T) {
+	s, srv := newServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	r := bufio.NewReader(resp.Body)
+	for { // wait for the connected comment, so the subscription exists
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(line, ": connected") {
+			break
+		}
+	}
+	user := uint64(10001)
+	d := ledger.Deposit{TxHash: strings.Repeat("d", 64), UserID: &user, Asset: "native", Amount: big.NewInt(30_000_000),
+		Verdict: umbra.Credit, Reasons: []string{"allow list"}}
+	s.OnRecord()(d, false) // a replay: not announced
+	s.OnRecord()(d, true)
+	var event, data string
+	for data == "" {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := strings.CutPrefix(line, "event: "); ok {
+			event = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(line, "data: "); ok {
+			data = v
+		}
+	}
+	var got Deposit
+	if err := json.Unmarshal([]byte(data), &got); err != nil {
+		t.Fatal(err)
+	}
+	if event != "deposit" || got.Display != "3" || *got.UserID != "10001" {
+		t.Fatalf("event %s %+v", event, got)
+	}
+}
+
+func TestUnits(t *testing.T) {
+	for in, want := range map[int64]string{0: "0", 1: "0.0000001", 10_000_000: "1", 12_345_678: "1.2345678", 50_000_000: "5", 15_000_000: "1.5", -15_000_000: "-1.5"} {
+		if got := Units(big.NewInt(in)); got != want {
+			t.Errorf("Units(%d) = %s, want %s", in, got, want)
+		}
+	}
+	big2 := new(big.Int).Lsh(big.NewInt(1), 126)
+	if got := Units(big2); !strings.HasPrefix(got, "8507059173023461586584365185794.2052") {
+		t.Errorf("Units(2^126) = %s", got)
+	}
+}
+
+// The deposit_ref of the M2 TRAP deposit, as passed to the contract's refund on testnet
+// (README, "On testnet").
+func TestDepositRefMatchesTestnet(t *testing.T) {
+	const tx = "2fdc08d6f0dee203716b6f1e43ee080eea5df8f48f284b53dbe238e13f1c4047"
+	const want = "e3c66fa8278954e7205b62e4f090f163889388ac8755990dd2ff86d0c173cf1f"
+	if got := DepositRef(tx, 0); got != want {
+		t.Fatalf("DepositRef = %s, want %s", got, want)
+	}
+}

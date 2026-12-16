@@ -5,6 +5,7 @@ go 1.25.0
 require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/stellar/go-stellar-sdk v0.9.0
+	rsc.io/qr v0.2.0
 )
 
 require (
