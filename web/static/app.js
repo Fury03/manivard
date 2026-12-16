@@ -38,6 +38,7 @@ async function api(path, opts) {
   if (!res.ok) {
     const err = new Error((body && body.error) || `The server answered ${res.status}.`);
     err.status = res.status;
+    err.body = body;
     throw err;
   }
   return body;
@@ -229,6 +230,177 @@ function home(gen) {
   );
 }
 
+// ---------- wallet send (Stellar Wallets Kit) ----------
+//
+// manivardd builds and simulates the transfer to the W... address; the wallet only signs,
+// and manivardd relays it. The kit is a 134 KB bundle, so it loads on the first click.
+
+let kitPromise = null;
+
+function loadKit() {
+  if (!kitPromise) {
+    kitPromise = import("/static/vendor/stellar-wallets-kit.js").then((m) => {
+      const css = getComputedStyle(document.documentElement);
+      const v = (name) => css.getPropertyValue(name).trim();
+      m.StellarWalletsKit.init({
+        modules: [new m.VarialModule(), new m.AlbedoModule(), new m.RabetModule(), new m.HanaModule()],
+        network: config.network_passphrase,
+        theme: {
+          "background": v("--surface"),
+          "background-secondary": v("--paper"),
+          "foreground-strong": v("--ink"),
+          "foreground": v("--ink"),
+          "foreground-secondary": v("--muted"),
+          "primary": v("--accent"),
+          "primary-foreground": v("--accent-ink"),
+          "transparent": "rgba(0, 0, 0, 0)",
+          "lighter": v("--surface"),
+          "light": v("--paper"),
+          "light-gray": v("--rule"),
+          "gray": v("--muted"),
+          "danger": v("--error"),
+          "border": v("--rule"),
+          "shadow": v("--shadow"),
+          "border-radius": v("--radius-panel"),
+          "font-family": v("--font-text"),
+        },
+      });
+      return m.StellarWalletsKit;
+    }).catch((err) => {
+      kitPromise = null;
+      throw new Error(`The wallet list did not load (${err.message}). Retry, or use the Stellar CLI below.`);
+    });
+  }
+  return kitPromise;
+}
+
+// Wallets Kit rejects with {code, message} objects, not Errors.
+function walletMessage(err) {
+  if (err && err.code === -1) return "Cancelled. Nothing was sent.";
+  return (err && err.message) || String(err);
+}
+
+function walletForm(user) {
+  const assets = config.allow.filter((a) => a.sac);
+  if (!config.wallet || !assets.length) return null;
+  const defaults = { XLM: "5", USDC: "1" };
+
+  const select = h("select", { id: "pay-asset" },
+    assets.map((a) => h("option", { value: a.sac }, a.code)));
+  const amount = h("input", { type: "text", id: "pay-amount", inputmode: "decimal", autocomplete: "off",
+    value: defaults[assets[0].code] || "1" });
+  let edited = false;
+  amount.addEventListener("input", () => { edited = true; });
+  select.addEventListener("change", () => {
+    const a = assets.find((x) => x.sac === select.value);
+    if (!edited) amount.value = defaults[a.code] || "1";
+  });
+  const send = h("button", { type: "submit", class: "btn primary" }, "Choose a wallet and send");
+  const status = h("div", { class: "pay-status", "aria-live": "polite" });
+
+  const say = (...parts) => status.replaceChildren(h("p", {}, ...parts));
+  const fail = (msg, tx) => status.replaceChildren(h("p", { class: "field-error", role: "alert" }, msg,
+    tx ? [" Transaction: ", h("a", { href: tx.tx_url, class: "mono", rel: "noopener", target: "_blank" }, short(tx.tx_hash, 8, 4)), "."] : null));
+
+  const form = h("form", { class: "inline pay", novalidate: true },
+    h("div", {}, h("label", { for: "pay-asset" }, "Asset"), select),
+    h("div", {}, h("label", { for: "pay-amount" }, "Amount"), amount),
+    send);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!/^\d+(\.\d{1,7})?$/.test(amount.value.trim()) || Number(amount.value) <= 0) {
+      fail("Enter an amount such as 5 or 0.5, with at most 7 decimals.");
+      amount.focus();
+      return;
+    }
+    const code = select.options[select.selectedIndex].textContent;
+    send.disabled = true;
+    try {
+      say("Opening the wallet list…");
+      const kit = await loadKit();
+      const { address } = await kit.authModal();
+      say(`Building the transfer from ${short(address)}…`);
+      const built = await api("/api/pay/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: address, asset_contract: select.value, user_id: user.id, amount: amount.value.trim() }),
+      });
+      say("Confirm the transfer in your wallet.");
+      const { signedTxXdr } = await kit.signTransaction(built.xdr, {
+        address, networkPassphrase: built.network_passphrase,
+      });
+      say("Sending to Stellar testnet…");
+      const sent = await api("/api/pay/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xdr: signedTxXdr }),
+      });
+      say(`Sent ${amount.value.trim()} ${code} in transaction `,
+        h("a", { href: sent.tx_url, class: "mono", rel: "noopener", target: "_blank" }, short(sent.tx_hash, 8, 4)),
+        sent.error ? `. ${sent.error}` : ". It shows in Deposits as soon as the watcher reads it.");
+    } catch (err) {
+      fail(walletMessage(err), err && err.body && err.body.tx_hash ? err.body : null);
+    } finally {
+      send.disabled = false;
+    }
+  });
+
+  return [
+    h("p", { class: "step" }, "From a browser wallet"),
+    h("p", { class: "notice" },
+      "Varial (formerly Freighter), Albedo, Rabet or Hana, set to testnet. Albedo runs in the browser, no extension needed. ",
+      "Manivard builds the transfer; your wallet shows it and signs it."),
+    form,
+    status,
+  ];
+}
+
+// Sends from Manivard's own demo issuers: a visitor holds none of these assets, so the
+// server sends them, and the deposit list shows what Umbra did and why.
+function demoBlock(user) {
+  if (!config.demo || !config.demo.length) return null;
+  const status = h("div", { class: "pay-status", "aria-live": "polite" });
+  const buttons = config.demo.map((a) => {
+    const lookalike = config.allow.some((x) => x.code === a.code && x.issuer !== a.issuer);
+    const label = lookalike ? `Send ${a.display} look-alike ${a.code}` : `Send ${a.display} ${a.code}`;
+    const btn = h("button", { type: "button", class: "btn" }, label);
+    btn.addEventListener("click", async () => {
+      for (const b of buttons) b.disabled = true;
+      status.replaceChildren(h("p", {}, `Sending ${a.display} ${a.code} from issuer ${short(a.issuer)}…`));
+      try {
+        const sent = await api("/api/demo/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: user.id, code: a.code }),
+        });
+        status.replaceChildren(h("p", {}, `Sent in transaction `,
+          h("a", { href: sent.tx_url, class: "mono", rel: "noopener", target: "_blank" }, short(sent.tx_hash, 8, 4)),
+          sent.error ? `. ${sent.error}` : ". Umbra's verdict and reason show in Deposits when the watcher reads it."));
+      } catch (err) {
+        status.replaceChildren(h("p", { class: "field-error", role: "alert" }, err.message,
+          err.body && err.body.tx_hash ? [" Transaction: ",
+            h("a", { href: err.body.tx_url, class: "mono", rel: "noopener", target: "_blank" }, short(err.body.tx_hash, 8, 4)), "."] : null));
+      } finally {
+        for (const b of buttons) b.disabled = false;
+      }
+    });
+    return btn;
+  });
+  const lines = config.demo.map((a) => {
+    const real = config.allow.find((x) => x.code === a.code && x.issuer !== a.issuer);
+    return h("li", {}, h("strong", {}, a.code), ` from ${short(a.issuer)}`,
+      real ? `: same code as the USDC Umbra credits, different issuer (${short(real.issuer)} is the real one).` : ": an asset Manivard issued for this demo.");
+  });
+  return [
+    h("p", { class: "step" }, "Watch Umbra refuse a deposit"),
+    h("p", { class: "notice" }, "No wallet needed. Manivard sends these from its own testnet issuers, so you can see what Umbra does with them."),
+    h("ul", { class: "plain" }, lines),
+    h("div", { class: "actions" }, buttons),
+    status,
+  ];
+}
+
 function sendPanel(user) {
   const xlm = config.allow.find((a) => a.id === "native");
   const usdc = config.allow.find((a) => a.code === "USDC");
@@ -244,6 +416,8 @@ function sendPanel(user) {
       h("a", { href: "https://faucet.sozu.capital/", rel: "noopener", target: "_blank" }, "Sozu faucet"),
       " for USDC.",
       usdc ? ` Umbra credits USDC only from issuer ${short(usdc.issuer)}; that is Circle's testnet issuer, which the Sozu faucet pays out.` : ""),
+    walletForm(user),
+    demoBlock(user),
     usdc ? [h("p", { class: "step" }, "1 USDC with the Stellar CLI"), command(cmd(usdc.sac, 10000000))] : null,
     xlm ? [h("p", { class: "step" }, "5 XLM with the Stellar CLI"), command(cmd(xlm.sac, 50000000))] : null,
     h("p", { class: "notice" }, "YOUR_KEY is the name of a key in your stellar keys store. Amounts are in stroops: 10,000,000 is 1 unit."));

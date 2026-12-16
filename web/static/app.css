@@ -85,11 +85,19 @@ h2 { font-size: 18px; line-height: 26px; font-weight: 600; margin: 0 0 var(--spa
 /* Forms */
 form.inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
 label { display: block; font-weight: 500; font-size: 14px; line-height: 20px; margin-bottom: var(--space-1); }
-input[type="text"] {
+input[type="text"], select {
   font: 400 15px/24px var(--font-text); min-height: 44px; padding: var(--space-2) var(--space-3); width: 14ch;
   border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); color: var(--ink);
 }
 .field-error { color: var(--error); font-size: 13px; margin: var(--space-1) 0 0; }
+form.pay { margin: var(--space-3) 0 var(--space-2); }
+form.pay select { width: 10ch; }
+form.pay input { width: 10ch; }
+.pay-status { margin-bottom: var(--space-4); }
+.pay-status p { margin: 0; overflow-wrap: anywhere; }
+.pay-status:has(p) { margin-top: var(--space-2); }
+ul.plain { margin: var(--space-2) 0 var(--space-3); padding-left: var(--space-5); color: var(--muted); }
+ul.plain strong { color: var(--ink); font-weight: 600; }
 
 /* Tables */
 .table-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--space-5)); }
