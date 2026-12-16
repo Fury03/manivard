@@ -200,7 +200,7 @@ Order rule: **core before reliability before intelligence.** Each milestone ends
   `reason_codes`; the policy as a versioned file in the repo.
 
 **Done when**
-- [ ] A real testnet USDC payment to an intent's W- address marks the intent `paid` and posts one balanced entry
+- [x] A real testnet USDC payment to an intent's W- address marks the intent `paid` and posts one balanced entry
       (tx in the README)
 - [x] Tests: 100x replay gives one credit; every journal entry balances; balances equal the projection; an illegal
       transition is refused; expired, under- and overpaid intents; unknown mux id stays `unattributed`;
@@ -313,7 +313,8 @@ the marketplace example.
 ## M11: Freeze, video, submit (Dec 28 to Dec 29 18:00)
 
 - Dec 28: feature freeze at 12:00. Record a 2 to 3 minute video of the three demo cases and one explanation. Fill
-  the DoraHacks BUIDL page.
+  the DoraHacks BUIDL page. The page and the video open with the `W...` addresses (CAP-84 muxed contract
+  addresses on Protocol 30), the core idea, before anything layered on top.
 - Dec 28 morning: run every check in `plan.md` section 6 ("What 93+ needs") and fix what fails before the freeze.
 - Stretch only if all else is done: tiny mainnet deploy of the contract; Stellar Registry name.
 - Dec 29: final check of the hosted demo and README links, submit by 18:00. 18:00 to 21:00 is buffer only.

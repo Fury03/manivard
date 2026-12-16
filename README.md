@@ -1,19 +1,35 @@
 # Manivard
 
-Manivard gives every user of an exchange or on-ramp their own Stellar deposit address (a CAP-84 muxed contract
-address, `W...`), so deposits need no memo. A Go watcher credits each deposit, and **Umbra** decides whether to
-credit, hold, quarantine or refund it based on Assay's asset safety verdict.
+Every customer, and every payment, gets its own Stellar deposit address: a CAP-84 muxed contract address (`W...`),
+new in Protocol 30. One deposit contract holds the funds; each `W...` address is that contract plus a 64-bit id, so
+deposits need no memo, and a sender who forgets one cannot land money in the wrong account.
+
+On top of those addresses Manivard builds deposit infrastructure for an exchange, wallet or shop: a Go watcher
+detects each deposit and attributes it by its id; **Umbra** checks it against a versioned policy, using issuer flags
+and Assay's asset safety evidence, and decides credit, hold, quarantine or refund; an append-only, balanced journal
+credits it exactly once; and payment intents give each order its own `W...` address and say when it is paid.
 
 *Manivard watches every deposit. Umbra casts out the bad ones.*
 
-Status: early. Working on testnet: `W...` deposit addresses; a deposit contract whose `sweep` moves clean assets
-to a treasury and refuses the rest, and whose `refund` returns a deposit once; and `manivardd`, the watcher that
-records each deposit in Postgres and credits it once; and Umbra's rules, which credit allow-listed assets (XLM and
-Circle's testnet USDC), quarantine a look-alike `USDC` from another issuer or an asset whose issuer can claw back
-or freeze it (read from Horizon), and hold anything they cannot decide. Does not work yet: Umbra's Assay check on
-testnet assets, because the pinned `assay serve` (`4dd20d342fa6`) scans only mainnet assets; an asset that passes
-the other rules is held until it does. The demo exchange UI (below) shows deposit addresses, balances and Umbra's
-verdicts live; refunding and sweeping from the page are not connected yet, and webhooks are not built. The contract is not audited; see [docs/security.md](docs/security.md).
+Status: early. Working on testnet:
+
+- `W...` addresses for customers (top-up accounts) and for payment intents (`POST /v1/payment-intents`, one mux id
+  from 2^32 up per intent).
+- A deposit contract whose `sweep` moves clean assets to a treasury and refuses the rest, and whose `refund`
+  returns a deposit once.
+- `manivardd`, which follows the contract's deposits and hands each to the deposit lifecycle
+  ([docs/deposit-lifecycle.md](docs/deposit-lifecycle.md)): Postgres refuses any transition not in the table, any
+  unbalanced journal entry, and any UPDATE or DELETE of the journal, transitions or decisions.
+- Umbra's rules: credit allow-listed assets (XLM and Circle's testnet USDC), quarantine a look-alike `USDC` from
+  another issuer or an asset whose issuer can claw back or freeze it (read from Horizon), and hold anything they
+  cannot decide or whose evidence is missing or stale. Every decision stores its policy version and evidence and can
+  be replayed.
+
+Does not work yet: Umbra's Assay check on testnet assets, because the pinned `assay serve` (`4dd20d342fa6`) scans
+only mainnet assets; an asset that passes the other rules is held until it does. Webhooks, reconciliation and the
+intelligence layer are not built. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
+states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
+[docs/security.md](docs/security.md).
 
 ## On testnet
 
@@ -65,6 +81,18 @@ recorded nothing new: one row, one credit.
 The `TRAP` issuer `GBG7MG3C…6K6K` has `auth_revocable` and `auth_clawback_enabled` set: check
 `https://horizon-testnet.stellar.org/accounts/GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K`, field
 `flags`. Umbra read those flags itself; the `TRAP` verdict did not come from Assay (see "How I use Assay").
+
+**Payment intents and the journal (M5):** `manivardd` with the lifecycle, Dec 16. An intent for 2.5 USDC
+(`pi_04233378858ba9d0d302ca207f7bd923`, order `m5-proof-1`) got mux id 4294967296, the first in the intent range,
+and the address `WCE6LZMX…AZ5A`:
+
+| Step | Tx | Result |
+|---|---|---|
+| 2.5 Circle testnet USDC to the intent's `W...` address | [`6a57a125…`](https://stellar.expert/explorer/testnet/tx/6a57a12534a64da73fb6f832fc2f8536824acee956dc60783aebe491b0b74ff7) | intent `paid` (`exact`) 8 s after creation; deposit `detected` → `attributed` → `verification_pending` → `verified` (policy `manivard-testnet` v1, `allow_listed`) → `credit_pending` → `credited`; one journal entry: debit `custody` 25000000, credit `customer:shop-demo` 25000000 |
+
+Check it with `GET /v1/payment-intents/{id}` and `GET /v1/deposits/{id}` on a `manivardd` that has followed that
+ledger (6281419). The 15 deposits recorded before the journal existed were given opening entries by migration 003,
+which checked them against the old balances table before dropping it.
 
 **M1 spike** (a minimal admin-and-balance contract): `CAFZ5R2R…RFNU`, XLM and USDC deposits to two `W...`
 addresses. Details and hashes in [docs/m1-spike.md](docs/m1-spike.md).
