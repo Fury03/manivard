@@ -50,7 +50,13 @@ After both transfers, `balance` on the contract returns `100000000` for the XLM 
 
 - Sending from a wallet through Stellar Wallets Kit: not tried, so which wallets can pay a `W...` address is still
   unknown.
-- Sozu faucet USDC issuer: not checked (its host is not reachable from the session that ran this spike).
+- Sozu faucet USDC issuer: checked from the faucet's own code on Dec 16, not yet from a payment on-chain.
+  `GET https://faucet.sozu.capital/api/v1/faucet/status` reports `"asset": "circle_usdc_sac"`, `"network":
+  "testnet"`, and its CLI, `@sozu/faucet@0.2.0` on npm, creates the USDC trustline for issuer
+  `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` (`lib/wallet.js`, line 18), which is Circle's testnet
+  issuer. The rule does not depend on it: Umbra keys on issuer and code, so USDC from that issuer is credited and USDC
+  from any other issuer is quarantined as a look-alike (`internal/umbra`, tested in `TestDecide`). What is left is one
+  claim, to read the issuer of the payment it makes.
 
 ## Reproduce
 
