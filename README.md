@@ -146,7 +146,8 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 (see "Demo exchange"), `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
 `MANIVARD_OPERATOR_TOKEN` (when set, recording a refund or a sweep needs `Authorization: Bearer <token>`; the demo
-scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has one set),
+scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has none set yet, so anyone can record a refund or a
+sweep there),
 `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),
 `MANIVARD_WEBHOOK_MAX_ATTEMPTS` (delivery attempts before giving up, default 8) and `MANIVARD_WEBHOOK_BACKOFF` (first retry
 delay as a Go duration, doubling to at most 1h, default 10s).
