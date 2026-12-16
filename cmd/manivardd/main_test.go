@@ -25,8 +25,12 @@ func TestLoadConfig(t *testing.T) {
 	if c.RPCURL != testnetRPC || c.Passphrase != testnetPassphrase || c.StartLedger != 0 {
 		t.Errorf("defaults %+v", c)
 	}
-	if len(c.Allow) != 2 || !c.Allow[0].IsNative() || c.Allow[1].String() != testnetUSDC {
-		t.Errorf("default allow list %v", c.Allow)
+	if c.Policy.ID != "manivard-testnet" || c.Policy.Version != 1 || len(c.Policy.Allow) != 2 || !c.Policy.Allow[0].IsNative() ||
+		c.Policy.Allow[1].String() != "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" {
+		t.Errorf("default policy %+v", c.Policy)
+	}
+	if c, err := loadConfig(env(map[string]string{"MANIVARD_NETWORK_PASSPHRASE": mainnetPassphrase})); err != nil || c.Policy.ID != "manivard-public" {
+		t.Errorf("mainnet policy: %+v %v", c.Policy, err)
 	}
 
 	if _, err := loadConfig(env(map[string]string{"MANIVARD_DEMO_ASSETS": "TRAP=S...",
@@ -46,8 +50,8 @@ func TestLoadConfig(t *testing.T) {
 	if _, err := loadConfig(env(map[string]string{"MANIVARD_NETWORK_PASSPHRASE": "Standalone Network ; February 2017"})); err == nil {
 		t.Error("unknown network without a Horizon URL accepted")
 	}
-	c, err = loadConfig(env(map[string]string{"MANIVARD_START_LEDGER": "123", "MANIVARD_ALLOW": "native"}))
-	if err != nil || c.StartLedger != 123 || len(c.Allow) != 1 {
+	c, err = loadConfig(env(map[string]string{"MANIVARD_START_LEDGER": "123", "MANIVARD_POLICY": "manivard-public/v1"}))
+	if err != nil || c.StartLedger != 123 || c.Policy.ID != "manivard-public" {
 		t.Errorf("got %+v, %v", c, err)
 	}
 
@@ -55,7 +59,8 @@ func TestLoadConfig(t *testing.T) {
 		"DATABASE_URL":          "",
 		"MANIVARD_CONTRACT":     "",
 		"MANIVARD_START_LEDGER": "-1",
-		"MANIVARD_ALLOW":        "USDC", // a code without its issuer
+		"MANIVARD_ALLOW":        "native", // replaced by policy files
+		"MANIVARD_POLICY":       "manivard-testnet/v9",
 	} {
 		if _, err := loadConfig(env(map[string]string{k: v})); err == nil || !strings.Contains(err.Error(), k) && v != "" {
 			t.Errorf("%s=%q: err %v", k, v, err)

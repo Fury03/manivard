@@ -79,7 +79,8 @@ go run ./cmd/manivardd
 
 Optional: `MANIVARD_RPC_URL` (default `https://soroban-testnet.stellar.org`), `MANIVARD_NETWORK_PASSPHRASE` (default
 testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor; default the latest ledger, so no
-backfill), `MANIVARD_ALLOW` (comma-separated `native` or `CODE:ISSUER`; default XLM and Circle's testnet USDC),
+backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen files in `internal/umbra/policies`; default
+`manivard-testnet/v1`, which allows XLM and Circle's testnet USDC),
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
 (see "Demo exchange") and `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip).
@@ -158,7 +159,7 @@ configuration:
   uses).
 - Run `manivardd` with `MANIVARD_RPC_URL` set to a mainnet RPC provider, `MANIVARD_NETWORK_PASSPHRASE` set to
   `Public Global Stellar Network ; September 2015` (Horizon then defaults to `https://horizon.stellar.org`), and
-  `MANIVARD_ALLOW` set to the mainnet assets.
+  `MANIVARD_POLICY=manivard-public/v1` (the default on that passphrase), which allows XLM and Circle's mainnet USDC.
 
 Two things are not just configuration. The Assay registry the contract checks exists only on testnet, so on mainnet
 only allow-listed assets would sweep until a mainnet registry exists. And the contract has not been audited.

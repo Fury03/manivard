@@ -1,5 +1,7 @@
-// Command manivardd follows deposits to a Manivard deposit contract, asks Umbra for a
-// verdict on each, and records them in Postgres.
+// Command manivardd follows deposits to a Manivard deposit contract and runs each through
+// the deposit lifecycle: attribution, Umbra's decision under a versioned policy, and a
+// balanced journal entry, all recorded in Postgres. It also serves the /v1 API and the
+// demo exchange.
 //
 // Configuration is read from the environment:
 //
@@ -9,8 +11,9 @@
 //	MANIVARD_NETWORK_PASSPHRASE  (default the testnet passphrase)
 //	MANIVARD_START_LEDGER        ledger to start at when there is no stored cursor
 //	                             (default the latest ledger: no backfill)
-//	MANIVARD_ALLOW               comma-separated SEP-11 assets Umbra credits without
-//	                             asking Assay (default native and Circle's testnet USDC)
+//	MANIVARD_POLICY              Umbra policy, as id/vN of a released policy in
+//	                             internal/umbra/policies (default manivard-testnet/v1 on
+//	                             testnet, manivard-public/v1 on mainnet)
 //	MANIVARD_ASSAY_URL           base URL of an `assay serve` instance; without it every
 //	                             asset not on the allow list is held
 //	MANIVARD_HORIZON_URL         Horizon to read issuer flags from (default SDF's Horizon
@@ -37,7 +40,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/api"
-	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/pay"
@@ -52,9 +55,7 @@ const (
 	testnetPassphrase = "Test SDF Network ; September 2015"
 	testnetRPC        = "https://soroban-testnet.stellar.org"
 	mainnetPassphrase = "Public Global Stellar Network ; September 2015"
-	// Circle's testnet USDC issuer (https://developers.circle.com/stablecoins/usdc-contract-addresses).
-	testnetUSDC = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
-	pageLimit   = 200
+	pageLimit         = 200
 )
 
 type config struct {
@@ -63,7 +64,7 @@ type config struct {
 	RPCURL      string
 	Passphrase  string
 	StartLedger uint32 // 0: the latest ledger
-	Allow       []asset.Asset
+	Policy      umbra.Policy
 	AssayURL    string
 	HorizonURL  string // "" skips the issuer flag check
 	HTTPAddr    string // "" serves no UI
@@ -115,12 +116,23 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 		c.StartLedger = uint32(n)
 	}
-	for _, s := range strings.Split(orDefault(getenv("MANIVARD_ALLOW"), "native,"+testnetUSDC), ",") {
-		a, err := asset.Parse(strings.TrimSpace(s))
-		if err != nil {
-			return c, fmt.Errorf("MANIVARD_ALLOW: %w", err)
+	if getenv("MANIVARD_ALLOW") != "" {
+		return c, errors.New("MANIVARD_ALLOW was replaced by versioned policy files: set MANIVARD_POLICY (see internal/umbra/policies)")
+	}
+	name := getenv("MANIVARD_POLICY")
+	if name == "" {
+		name = "manivard-testnet/v1"
+		if c.Network == "public" {
+			name = "manivard-public/v1"
 		}
-		c.Allow = append(c.Allow, a)
+	}
+	id, v, ok := strings.Cut(name, "/v")
+	version, err := strconv.Atoi(v)
+	if !ok || err != nil {
+		return c, fmt.Errorf("MANIVARD_POLICY %q: want id/vN, one of %v", name, umbra.ReleasedPolicies())
+	}
+	if c.Policy, err = umbra.LoadPolicy(id, version); err != nil {
+		return c, fmt.Errorf("MANIVARD_POLICY: %w; released: %v", err, umbra.ReleasedPolicies())
 	}
 	return c, nil
 }
@@ -186,26 +198,27 @@ func run(ctx context.Context, log *slog.Logger) error {
 	} else {
 		log.Warn("issuer flag check off")
 	}
+	machine := &lifecycle.Machine{Store: store, Umbra: umbra.New(cfg.Policy, scanner, issuers), Log: log}
 	w := &watcher.Watcher{
-		Source: watcher.NewFallback(q, g, log),
-		Store:  store,
-		Parser: watcher.Parser{Contract: cfg.Contract, Passphrase: cfg.Passphrase},
-		Umbra:  umbra.New(umbra.Policy{Allow: cfg.Allow}, scanner, issuers),
-		Log:    log,
-		Start:  start,
+		Source:    watcher.NewFallback(q, g, log),
+		Store:     store,
+		Parser:    watcher.Parser{Contract: cfg.Contract, Passphrase: cfg.Passphrase},
+		Lifecycle: machine,
+		Log:       log,
+		Start:     start,
 	}
 	if cfg.HTTPAddr != "" {
 		// The page's wallet send pays allow-listed assets only; the server builds the
 		// transfer and relays it once the wallet has signed.
 		payable := map[string]bool{}
-		for _, a := range cfg.Allow {
+		for _, a := range cfg.Policy.Allow {
 			if sac, err := a.ContractID(cfg.Passphrase); err == nil {
 				payable[sac] = true
 			}
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {
@@ -216,7 +229,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 				log.Info("demo asset", "code", a.Code, "issuer", a.Issuer, "sac", a.SAC)
 			}
 		}
-		w.OnRecord = srv.OnRecord()
+		machine.OnChange = srv.OnChange()
 		httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() {
 			log.Info("demo exchange listening", "addr", cfg.HTTPAddr)
@@ -230,7 +243,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 			_ = httpSrv.Shutdown(sctx)
 		}()
 	}
-	log.Info("manivardd watching", "contract", cfg.Contract, "rpc", cfg.RPCURL, "allow", cfg.Allow)
+	log.Info("manivardd watching", "contract", cfg.Contract, "rpc", cfg.RPCURL,
+		"policy", fmt.Sprintf("%s v%d", cfg.Policy.ID, cfg.Policy.Version), "policy_hash", cfg.Policy.Hash(), "allow", cfg.Policy.Allow)
+	// The runner finishes deposits a crash left mid-way, re-checks holds whose evidence
+	// may have arrived, and expires payment intents.
+	go machine.Run(ctx)
 	return w.Run(ctx)
 }
 
