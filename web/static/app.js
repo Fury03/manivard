@@ -243,7 +243,7 @@ function sendPanel(user) {
       " for XLM, or the ",
       h("a", { href: "https://faucet.sozu.capital/", rel: "noopener", target: "_blank" }, "Sozu faucet"),
       " for USDC.",
-      usdc ? ` Umbra credits USDC only from issuer ${short(usdc.issuer)}; the faucet says it hands out Circle's testnet USDC, which is that issuer.` : ""),
+      usdc ? ` Umbra credits USDC only from issuer ${short(usdc.issuer)}; that is Circle's testnet issuer, which the Sozu faucet pays out.` : ""),
     usdc ? [h("p", { class: "step" }, "1 USDC with the Stellar CLI"), command(cmd(usdc.sac, 10000000))] : null,
     xlm ? [h("p", { class: "step" }, "5 XLM with the Stellar CLI"), command(cmd(xlm.sac, 50000000))] : null,
     h("p", { class: "notice" }, "YOUR_KEY is the name of a key in your stellar keys store. Amounts are in stroops: 10,000,000 is 1 unit."));
