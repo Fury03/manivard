@@ -1,0 +1,46 @@
+/* Manivard brand tokens. Created in M5; read-only after that (CLAUDE.md).
+   One accent, a warm paper and ink, one semantic colour (error red). Contrast
+   ratios below are WCAG 2 figures, measured for each pair the UI uses. */
+:root {
+  color-scheme: light dark;
+
+  --paper: #f5f3ee;     /* page background */
+  --surface: #ffffff;   /* panels */
+  --ink: #1c1b18;       /* text */
+  --muted: #5d5a52;     /* secondary text: 6.2:1 on paper, 6.9:1 on surface, 5.7:1 on accent-soft */
+  --rule: #dedad0;      /* hairlines */
+  --accent: #8a5410;    /* actions, the state that needs attention: 6.3:1 on surface, 5.6:1 on paper */
+  --accent-ink: #ffffff;
+  --accent-soft: #f3e8d6; /* selected and highlighted backgrounds */
+  --error: #b42318;   /* 6.6:1 on surface */
+
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --shadow: 0 1px 2px rgb(28 27 24 / 0.06), 0 2px 8px rgb(28 27 24 / 0.05);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151412;
+    --surface: #1d1c19;
+    --ink: #ece9e1;
+    --muted: #a9a499;   /* 6.9:1 on surface, 7.4:1 on paper */
+    --rule: #34322d;
+    --accent: #d9a15a;  /* 7.5:1 on surface */
+    --accent-ink: #1c1b18;
+    --accent-soft: #3a2f20;
+    --error: #f0857a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
