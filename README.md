@@ -35,8 +35,8 @@ freeze the tokens after you hold them? Umbra needs that answer for every deposit
 Assay's own deploys and transaction hashes belong to Assay. They are not evidence for Manivard.
 
 **[Plumbline](https://github.com/use-plumbline/plumbline)** is a linter for Soroban contracts. It runs in
-[CI](.github/workflows/ci.yml) on `contracts/`, pinned at `v0.1.0`. The contract has no code yet, so a passing run
-says nothing about its safety so far. That tag has three rules: `missing-auth`, `panic-in-contract` and
+[CI](.github/workflows/ci.yml) on `contracts/`, pinned at `v0.1.0`. The contract so far is the M1 spike (an admin and a
+`balance` view), so a passing run says little about the safety of the sweep and refund code to come. That tag has three rules: `missing-auth`, `panic-in-contract` and
 `unchecked-arithmetic`. It is a linter, not an audit.
 
 ## Earlier work

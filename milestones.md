@@ -23,7 +23,8 @@ focused session each; the dates are targets, the order is the rule.
 ## Status, Dec 16
 
 Done: repo scaffold, CI workflow (each step run locally), UI skill vendored, prior-work search,
-`internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the M1 testnet transfers. **M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
+`internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the M1 testnet transfers.
+**M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
 
 Not done, next in order:
 
