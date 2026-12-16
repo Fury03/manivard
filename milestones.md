@@ -233,7 +233,7 @@ result here.
 
 ## M7: Reconciliation and the marketplace demo (Dec 21 to Dec 23)
 
-- `internal/reconciliation`: compare chain (re-read events, contract balances via `getLedgerEntries`), observed,
+- `internal/reconciliation`: compare chain (contract balances read by simulating the asset's `balance`; re-reading events is not built), observed,
   recorded, credited and delivered; typed tasks; idempotent re-drive only; operator view of open tasks.
 - `examples/marketplace`: a small separate shop (its own name), built on the Go SDK: checkout creates an intent,
   shows the W- address and QR, receives webhooks, marks the order paid. A switch to take its webhook endpoint down.

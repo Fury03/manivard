@@ -252,9 +252,13 @@ the task is closed, with a resolution, when the mismatch is gone.
 | `verified_not_credited` | a deposit has been `verified`, `credit_pending` or `credit_failed` for 2 minutes | the lifecycle's own credit step; the journal's unique key makes a second credit impossible |
 | `credited_not_delivered` | a credited deposit's `deposit.credited` event failed to reach a subscriber that asked for it (or was never queued) | retry the failed delivery with the same event id, at most once per 10 minutes; a receiver that already has the event ignores it |
 
+| `chain_balance_mismatch` | for an asset the contract has received, what it holds on chain (the asset contract's `balance`, read by simulation in `internal/chainread`) differs from the journal's `custody` balance, and the same two numbers are seen again 2 minutes later | none: it only reports. An asset with a deposit still in flight is skipped. One task, with no deposit, covers every asset; it closes when the balances agree again |
+
 The reconciler never edits a balance or a journal row, and a webhook failure never reverses a credit.
-[`TestVerifiedNotCredited`, `TestCreditedNotDelivered`] Not covered yet: `observed_not_attributed` and
-`chain_balance_mismatch` (re-reading the chain).
+[`TestVerifiedNotCredited`, `TestCreditedNotDelivered`, `TestChainBalanceMismatch`, `internal/chainread`] Not covered yet:
+`observed_not_attributed`. The chain check compares balances only; it does not re-read events, and it cannot tell a
+transfer the watcher never saw from a sweep nobody recorded. It also flags funds a contract held before this database
+started following it.
 
 A `webhook_delivery_failed` task follows its delivery: while the delivery is `failed` the reconciler re-drives it
 (same event id, at most once per 10 minutes), and when it is `delivered` the task is closed with the resolution "the
@@ -265,6 +269,6 @@ delivery was retried and delivered". [`TestCreditedNotDelivered`]
 - Reading the contract's `refund` and `sweep` events back into the lifecycle. The `refunded` transition and the
   sweep entry exist and are tested; the operator runs both on chain with the Stellar CLI and reports the transaction
   (`POST /v1/deposits/{id}/refund`, `POST /v1/treasury/sweeps`), and Manivard records the hash as given.
-- Reconciliation against the chain itself (`chain_balance_mismatch`).
+- Re-reading the chain's events to find a deposit the watcher missed (only balances are compared).
 - Authentication on `/v1`, except that `MANIVARD_OPERATOR_TOKEN`, when set, guards recording a refund or a sweep. The rest of the API is open, which is acceptable on testnet only: anyone who can reach it can read
   deposits and add webhook subscriptions.
