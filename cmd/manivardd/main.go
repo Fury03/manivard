@@ -17,6 +17,10 @@
 //	                             for the network; "off" skips the flag check)
 //	MANIVARD_HTTP_ADDR           where the demo exchange UI and API listen (default :8080;
 //	                             "off" runs the watcher alone)
+//	MANIVARD_DEMO_ASSETS         testnet only: CODE=SECRET,... issuer secret seeds of assets
+//	                             the page can send to an account on request (5 units each),
+//	                             so a visitor can watch Umbra refuse them; unset turns it off.
+//	                             Keep it in .env or the environment, never in a file in git.
 package main
 
 import (
@@ -36,6 +40,7 @@ import (
 	"github.com/Fury03/manivard/internal/asset"
 	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
+	"github.com/Fury03/manivard/internal/pay"
 	"github.com/Fury03/manivard/internal/rpc"
 	"github.com/Fury03/manivard/internal/umbra"
 	"github.com/Fury03/manivard/internal/umbra/assayclient"
@@ -63,6 +68,7 @@ type config struct {
 	HorizonURL  string // "" skips the issuer flag check
 	HTTPAddr    string // "" serves no UI
 	Network     string // "testnet" or "public", for explorer links
+	DemoAssets  string // CODE=SECRET,...; testnet only
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -73,6 +79,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
 		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
 		HTTPAddr:    orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
+		DemoAssets:  getenv("MANIVARD_DEMO_ASSETS"),
 	}
 	if c.HTTPAddr == "off" {
 		c.HTTPAddr = ""
@@ -91,6 +98,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 		c.HorizonURL = "https://horizon.stellar.org"
 	default:
 		return c, errors.New("MANIVARD_HORIZON_URL is not set and there is no default for this network (set it, or \"off\")")
+	}
+	if c.DemoAssets != "" && c.Passphrase != testnetPassphrase {
+		return c, errors.New("MANIVARD_DEMO_ASSETS works on testnet only")
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
@@ -185,8 +195,27 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Start:  start,
 	}
 	if cfg.HTTPAddr != "" {
+		// The page's wallet send pays allow-listed assets only; the server builds the
+		// transfer and relays it once the wallet has signed.
+		payable := map[string]bool{}
+		for _, a := range cfg.Allow {
+			if sac, err := a.ContractID(cfg.Passphrase); err == nil {
+				payable[sac] = true
+			}
+		}
+		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Allow, Hub: api.NewHub(), Static: web.FS, Log: log}
+			Allow: cfg.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log}
+		if cfg.DemoAssets != "" {
+			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
+			if err != nil {
+				return fmt.Errorf("MANIVARD_DEMO_ASSETS: %w", err)
+			}
+			srv.Demo = demo
+			for _, a := range demo.Assets() {
+				log.Info("demo asset", "code", a.Code, "issuer", a.Issuer, "sac", a.SAC)
+			}
+		}
 		w.OnRecord = srv.OnRecord()
 		httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() {

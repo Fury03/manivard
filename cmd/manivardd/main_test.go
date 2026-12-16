@@ -29,6 +29,14 @@ func TestLoadConfig(t *testing.T) {
 		t.Errorf("default allow list %v", c.Allow)
 	}
 
+	if _, err := loadConfig(env(map[string]string{"MANIVARD_DEMO_ASSETS": "TRAP=S...",
+		"MANIVARD_NETWORK_PASSPHRASE": mainnetPassphrase})); err == nil {
+		t.Error("demo assets accepted on mainnet")
+	}
+	if c, err := loadConfig(env(map[string]string{"MANIVARD_DEMO_ASSETS": "TRAP=S..."})); err != nil || c.DemoAssets == "" {
+		t.Errorf("demo assets on testnet: %v", err)
+	}
+
 	if c.HorizonURL != "https://horizon-testnet.stellar.org" {
 		t.Errorf("default Horizon %q", c.HorizonURL)
 	}
