@@ -6,8 +6,9 @@ credit, hold, quarantine or refund it based on Assay's asset safety verdict.
 
 *Manivard watches every deposit. Umbra casts out the bad ones.*
 
-Status: early scaffold. Only `W...` address derivation works (`go test ./internal/address`). No watcher, contract
-or UI yet, and nothing has been sent on testnet.
+Status: early. `W...` address derivation works (`go test ./internal/address`), and XLM and USDC sent to two `W...`
+addresses on testnet landed with the right user id in each event (`docs/m1-spike.md`). No watcher, sweep, refund
+or UI yet.
 
 ## Naming
 

@@ -22,17 +22,18 @@ focused session each; the dates are targets, the order is the rule.
 
 ## Status, Dec 16
 
-Done: repo scaffold, `internal/address` (W- address encode and parse, tests pass).
+Done: repo scaffold, `internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the
+M1 testnet transfers. **M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
 
 Not done, next in order:
 
-1. M1 testnet transfers. Needs Stellar CLI 30.0.1 (`cargo install --locked stellar-cli --version 30.0.1`); 27.1.0
-   cannot decode `W...`. So far the `0xb0` version byte is checked only against the text of CAP-84
-   (https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md), not against another implementation.
-   Then: two fresh testnet keys, a minimal contract (admin plus `balance`), XLM to one `W...` address and USDC to
-   another, and both events read through `queryEvents` and `getEvents`.
-2. Rest of M0: `contracts/deposit/Cargo.lock` (dependency download timed out once), the Go, cargo and gitleaks CI
-   steps (only Plumbline runs so far), `docs/prior-work.md`, pinned versions in the README. The UI skill is vendored but not yet checked to load.
+1. Rest of M1: try a wallet send through Stellar Wallets Kit, and check the Sozu faucet's USDC issuer.
+2. Rest of M0: CI workflow, `docs/prior-work.md`, vendoring the UI skill, pinned versions in the README.
+3. M2: sweep and refund in `contracts/deposit`.
+
+Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
+(https://github.com/stellar/stellar-cli/releases/tag/v30.0.1), not `cargo install`. The public testnet RPC has no
+`queryEvents`; use `getEvents`.
 
 ---
 
@@ -75,16 +76,22 @@ The riskiest assumption is that CAP-84 works end to end on testnet today. Prove 
   → Umbra quarantines it as wrong-issuer USDC (a free, real look-alike for the demo).
 
 **Done when**
-- [ ] Two tx hashes on testnet, one per W- address, each showing the right mux id in the SAC `transfer` event
+- [x] Two tx hashes on testnet, one per W- address, each showing the right mux id in the SAC `transfer` event
+      (`docs/m1-spike.md`)
 - [ ] Notes on which wallets can send to a `W...` address today (feeds the UI's send button)
 - [ ] Sozu faucet's USDC issuer recorded, and the Umbra rule for it decided (allow or quarantine)
 - [x] Address derivation test passes for at least 1,000 random ids (`go test ./internal/address`)
-- [ ] Go/no-go written in `milestones.md` with the evidence
+- [x] Go/no-go written in `milestones.md` with the evidence
 
 **Go/no-go, Dec 16 21:00**
 - **Go:** both transfers land and the events carry the mux id. Continue as planned.
 - **No-go:** fall back to classic muxed `M...` accounts on a G treasury (Horizon payments carry the mux id).
   Same product, same Umbra, no memo; lose some innovation points, keep the schedule. Decide that night, not later.
+
+**Decision, Dec 16: go.** XLM to user 1001 ([`7da106f7…`](https://stellar.expert/explorer/testnet/tx/7da106f736921e094994f1ca744f9cbd6f967aa784aae43b15305c840335aa20))
+and USDC to user 1002 ([`164a29fb…`](https://stellar.expert/explorer/testnet/tx/164a29fb90c10103fb6df3ce60d8046be5ba54271d3c22a708560fe72a6a5075))
+both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfer` event with the right
+`to_muxed_id`. `queryEvents` is not offered by the public testnet RPC, so `getEvents` carries the watcher for now.
 
 ## M2: Deposit contract v1 on testnet (Dec 17)
 
