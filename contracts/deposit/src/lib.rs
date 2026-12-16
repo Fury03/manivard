@@ -314,5 +314,8 @@ fn refusal(env: &Env, config: &Config, asset: &Address) -> Option<Refusal> {
     None
 }
 
+#[cfg(any(test, feature = "testutils"))]
+pub mod model;
+
 #[cfg(test)]
 mod test;

@@ -1,0 +1,4 @@
+# src/model.rs is test support: a mock registry and the property model shared by the
+# proptest and the cargo-fuzz target. It is compiled only under cfg(test) or the
+# `testutils` feature, never into the contract's wasm. Everything else is linted.
+exclude = ["contracts/deposit/src/model.rs", "contracts/deposit/fuzz"]

@@ -607,3 +607,76 @@ fn a_stranger_cannot_sweep_refund_or_change_the_allow_list() {
 }
 
 use soroban_sdk::TryFromVal;
+
+// ---------------------------------------------------------------------------
+// Property test: the shared model (src/model.rs) over random operation sequences.
+// The same model runs under `cargo fuzz run sweep_refund` for longer runs.
+// ---------------------------------------------------------------------------
+
+mod properties {
+    extern crate std;
+    use crate::model::{run, Op};
+    use proptest::prelude::*;
+    use std::vec::Vec;
+
+    /// Weighted toward the sequences that matter: deposits, attestations near the limits
+    /// (severity 0 to 4, every power bit, ages around one day), then sweeps and refunds.
+    fn op() -> impl Strategy<Value = Op> {
+        let asset = 0u8..3;
+        prop_oneof![
+            4 => (asset.clone(), 1u32..1_000_000).prop_map(|(asset, amount)| Op::Deposit { asset, amount }),
+            4 => (asset.clone(), 0u8..5, 0u8..64, 0u32..200_000)
+                .prop_map(|(asset, severity, flags, age)| Op::Attest { asset, severity, flags, age }),
+            1 => asset.clone().prop_map(|asset| Op::Allow { asset }),
+            1 => asset.clone().prop_map(|asset| Op::Disallow { asset }),
+            1 => (0u32..200_000).prop_map(|secs| Op::Wait { secs }),
+            4 => proptest::collection::vec(0u8..3, 0..5).prop_map(|assets| Op::Sweep { assets }),
+            3 => (asset.clone(), -10i128..2_000_000, 0u8..4)
+                .prop_map(|(asset, amount, reference)| Op::Refund { asset, amount, reference }),
+            1 => asset.clone().prop_map(|asset| Op::StrangerSweep { asset }),
+            1 => (asset.clone(), 0u32..1_000_000, 0u8..4)
+                .prop_map(|(asset, amount, reference)| Op::StrangerRefund { asset, amount, reference }),
+            1 => asset.prop_map(|asset| Op::StrangerAllow { asset }),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+        #[test]
+        fn sweeps_and_refunds_keep_every_token_accounted_for(
+            ops in proptest::collection::vec(op(), 1..40)
+        ) {
+            run(ops);
+        }
+    }
+
+    #[test]
+    fn extreme_refund_amounts() {
+        run(Vec::from([
+            Op::Deposit {
+                asset: 0,
+                amount: u32::MAX,
+            },
+            Op::Refund {
+                asset: 0,
+                amount: i128::MAX,
+                reference: 0,
+            },
+            Op::Refund {
+                asset: 0,
+                amount: i128::MIN,
+                reference: 1,
+            },
+            Op::Refund {
+                asset: 0,
+                amount: u32::MAX as i128,
+                reference: 2,
+            },
+            Op::Refund {
+                asset: 0,
+                amount: 1,
+                reference: 2,
+            },
+        ]));
+    }
+}
