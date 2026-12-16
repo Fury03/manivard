@@ -5,3 +5,4 @@ node_modules/
 /bin/
 /manivardd
 coverage.out
+test_snapshots/
