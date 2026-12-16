@@ -1,0 +1,15 @@
+{
+  "id": "manivard-testnet",
+  "version": 1,
+  "description": "Testnet deposit policy. Credit XLM and Circle's testnet USDC without asking Assay; quarantine look-alikes and issuers that can claw back or freeze; ask Assay about everything else. Evidence older than the limits below is not used: the deposit is held.",
+  "allow": [
+    "native",
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  ],
+  "ceilings": {},
+  "default_ceiling": "",
+  "max_evidence_age_seconds": {
+    "horizon_flags": 300,
+    "assay": 3600
+  }
+}

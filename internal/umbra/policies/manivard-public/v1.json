@@ -1,0 +1,15 @@
+{
+  "id": "manivard-public",
+  "version": 1,
+  "description": "Mainnet deposit policy. Credit XLM and Circle's USDC without asking Assay; quarantine look-alikes and issuers that can claw back or freeze; ask Assay about everything else. Evidence older than the limits below is not used: the deposit is held.",
+  "allow": [
+    "native",
+    "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+  ],
+  "ceilings": {},
+  "default_ceiling": "",
+  "max_evidence_age_seconds": {
+    "horizon_flags": 300,
+    "assay": 3600
+  }
+}

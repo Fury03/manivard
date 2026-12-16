@@ -49,7 +49,6 @@ func report(sev assayclient.Severity, mechanics ...string) assayclient.Report {
 }
 
 func TestDecide(t *testing.T) {
-	user := uint64(7)
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	assay := &fakeAssay{reports: map[string]assayclient.Report{
@@ -77,26 +76,26 @@ func TestDecide(t *testing.T) {
 		want   Kind
 		reason string // a substring one of the reasons must contain
 	}{
-		{"allowed USDC", context.Background(), Input{usdc, big.NewInt(5), &user}, Credit, "allow list"},
-		{"native", context.Background(), Input{asset.Native, big.NewInt(1), &user}, Credit, "allow list"},
-		{"allowed but over its ceiling", context.Background(), Input{usdc, big.NewInt(1_000_000_001), &user}, Hold, "ceiling"},
-		{"look-alike USDC", context.Background(), Input{fake, big.NewInt(5), &user}, Quarantine, "look-alike"},
-		{"look-alike, lower case", context.Background(), Input{asset.Asset{Code: "usdc", Issuer: fake.Issuer}, big.NewInt(5), &user}, Quarantine, "look-alike"},
-		{"trap: clawback", context.Background(), Input{trap, big.NewInt(5), &user}, Quarantine, "claw back"},
-		{"revocable only", context.Background(), Input{other("FRZ"), big.NewInt(5), &user}, Quarantine, "freeze"},
-		{"clear", context.Background(), Input{gold, big.NewInt(5), &user}, Credit, "severity clear"},
-		{"clear but over default ceiling", context.Background(), Input{gold, big.NewInt(501), &user}, Hold, "ceiling"},
-		{"low", context.Background(), Input{other("LOW"), big.NewInt(5), &user}, Credit, "severity low"},
-		{"medium", context.Background(), Input{other("MED"), big.NewInt(5), &user}, Hold, "operator"},
-		{"critical", context.Background(), Input{other("CRIT"), big.NewInt(5), &user}, Quarantine, "critical"},
-		{"unevaluated", context.Background(), Input{other("UNEV"), big.NewInt(5), &user}, Hold, "unevaluated"},
-		{"unknown level", context.Background(), Input{other("NEW"), big.NewInt(5), &user}, Hold, "brand_new_level"},
-		{"stale report", context.Background(), Input{other("OLD"), big.NewInt(5), &user}, Hold, "not current"},
-		{"asset Assay cannot find", context.Background(), Input{other("NONE"), big.NewInt(5), &user}, Hold, "asset_not_found"},
-		{"no user id", context.Background(), Input{usdc, big.NewInt(5), nil}, Hold, "user id"},
-		{"zero amount", context.Background(), Input{usdc, big.NewInt(0), &user}, Hold, "not positive"},
-		{"nil amount", context.Background(), Input{usdc, nil, &user}, Hold, "not positive"},
-		{"cancelled context", cancelled, Input{usdc, big.NewInt(5), &user}, Hold, "deadline"},
+		{"allowed USDC", context.Background(), Input{usdc, big.NewInt(5), "7"}, Credit, "allow list"},
+		{"native", context.Background(), Input{asset.Native, big.NewInt(1), "7"}, Credit, "allow list"},
+		{"allowed but over its ceiling", context.Background(), Input{usdc, big.NewInt(1_000_000_001), "7"}, Hold, "ceiling"},
+		{"look-alike USDC", context.Background(), Input{fake, big.NewInt(5), "7"}, Quarantine, "look-alike"},
+		{"look-alike, lower case", context.Background(), Input{asset.Asset{Code: "usdc", Issuer: fake.Issuer}, big.NewInt(5), "7"}, Quarantine, "look-alike"},
+		{"trap: clawback", context.Background(), Input{trap, big.NewInt(5), "7"}, Quarantine, "claw back"},
+		{"revocable only", context.Background(), Input{other("FRZ"), big.NewInt(5), "7"}, Quarantine, "freeze"},
+		{"clear", context.Background(), Input{gold, big.NewInt(5), "7"}, Credit, "severity clear"},
+		{"clear but over default ceiling", context.Background(), Input{gold, big.NewInt(501), "7"}, Hold, "ceiling"},
+		{"low", context.Background(), Input{other("LOW"), big.NewInt(5), "7"}, Credit, "severity low"},
+		{"medium", context.Background(), Input{other("MED"), big.NewInt(5), "7"}, Hold, "operator"},
+		{"critical", context.Background(), Input{other("CRIT"), big.NewInt(5), "7"}, Quarantine, "critical"},
+		{"unevaluated", context.Background(), Input{other("UNEV"), big.NewInt(5), "7"}, Hold, "unevaluated"},
+		{"unknown level", context.Background(), Input{other("NEW"), big.NewInt(5), "7"}, Hold, "brand_new_level"},
+		{"stale report", context.Background(), Input{other("OLD"), big.NewInt(5), "7"}, Hold, "not current"},
+		{"asset Assay cannot find", context.Background(), Input{other("NONE"), big.NewInt(5), "7"}, Hold, "asset_not_found"},
+		{"no customer", context.Background(), Input{usdc, big.NewInt(5), ""}, Hold, "customer"},
+		{"zero amount", context.Background(), Input{usdc, big.NewInt(0), "7"}, Hold, "not positive"},
+		{"nil amount", context.Background(), Input{usdc, nil, "7"}, Hold, "not positive"},
+		{"cancelled context", cancelled, Input{usdc, big.NewInt(5), "7"}, Hold, "deadline"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,8 +113,7 @@ func TestDecide(t *testing.T) {
 // Umbra fails closed: with Assay down, slow or absent, nothing outside the allow list
 // is credited.
 func TestFailsClosed(t *testing.T) {
-	user := uint64(1)
-	in := Input{gold, big.NewInt(5), &user}
+	in := Input{gold, big.NewInt(5), "7"}
 
 	down := New(Policy{Allow: []asset.Asset{usdc}}, &fakeAssay{err: errors.New("connection refused")}, nil)
 	if v := down.Decide(context.Background(), in); v.Kind != Hold || !strings.Contains(v.Reasons[0], "connection refused") {
@@ -139,14 +137,13 @@ func TestFailsClosed(t *testing.T) {
 	if v := none.Decide(context.Background(), in); v.Kind != Hold {
 		t.Errorf("no Assay configured: %+v", v)
 	}
-	if v := none.Decide(context.Background(), Input{asset.Native, big.NewInt(5), &user}); v.Kind != Hold {
+	if v := none.Decide(context.Background(), Input{asset.Native, big.NewInt(5), "7"}); v.Kind != Hold {
 		t.Errorf("native not allowed: %+v", v)
 	}
 }
 
 func TestCache(t *testing.T) {
-	user := uint64(1)
-	in := Input{gold, big.NewInt(5), &user}
+	in := Input{gold, big.NewInt(5), "7"}
 	assay := &fakeAssay{reports: map[string]assayclient.Report{"GOLD": report(assayclient.Clear)}}
 	e := New(Policy{CacheTTL: time.Minute}, assay, nil)
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
@@ -193,7 +190,6 @@ func (f *fakeIssuers) Flags(_ context.Context, account string) (horizon.Flags, e
 }
 
 func TestIssuerFlags(t *testing.T) {
-	user := uint64(1)
 	revocable := asset.Asset{Code: "FRZ", Issuer: "GREVOCABLE"}
 	plain := asset.Asset{Code: "PLN", Issuer: "GPLAIN"}
 	issuers := &fakeIssuers{flags: map[string]horizon.Flags{
@@ -219,7 +215,7 @@ func TestIssuerFlags(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			v := e.Decide(context.Background(), Input{tt.in, big.NewInt(5), &user})
+			v := e.Decide(context.Background(), Input{tt.in, big.NewInt(5), "7"})
 			if v.Kind != tt.want || !strings.Contains(strings.Join(v.Reasons, " | "), tt.reason) {
 				t.Fatalf("got %s %q, want %s mentioning %q", v.Kind, v.Reasons, tt.want, tt.reason)
 			}
@@ -231,16 +227,16 @@ func TestIssuerFlags(t *testing.T) {
 
 	// Horizon down: hold, even if Assay would say clear.
 	down := New(Policy{}, clearAssay, &fakeIssuers{err: errors.New("connection refused")})
-	if v := down.Decide(context.Background(), Input{plain, big.NewInt(5), &user}); v.Kind != Hold {
+	if v := down.Decide(context.Background(), Input{plain, big.NewInt(5), "7"}); v.Kind != Hold {
 		t.Errorf("Horizon down: %+v", v)
 	}
 
 	// Without Assay, a clawback issuer is still quarantined; a plain one is held.
 	noAssay := New(Policy{}, nil, issuers)
-	if v := noAssay.Decide(context.Background(), Input{trap, big.NewInt(5), &user}); v.Kind != Quarantine {
+	if v := noAssay.Decide(context.Background(), Input{trap, big.NewInt(5), "7"}); v.Kind != Quarantine {
 		t.Errorf("trap without Assay: %+v", v)
 	}
-	if v := noAssay.Decide(context.Background(), Input{plain, big.NewInt(5), &user}); v.Kind != Hold {
+	if v := noAssay.Decide(context.Background(), Input{plain, big.NewInt(5), "7"}); v.Kind != Hold {
 		t.Errorf("plain without Assay: %+v", v)
 	}
 }
