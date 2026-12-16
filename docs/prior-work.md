@@ -46,6 +46,10 @@ The DB lists a project called **Assay** ([entry](https://lumenloop.com/projects/
 `github.com/garkuwa-studio/assay`): a proof-of-reserves registry. It is **not** the Assay that Manivard depends
 on (`github.com/use-assay/Assay`, an asset safety scanner by Manivard's author). The two are unrelated.
 
+Assay itself predates the hackathon. Its testnet scanning (`assay serve -network testnet`, tagged `v0.1.0` on Dec 16
+2026) was added during the hackathon window, in Assay's own repository, so that Umbra could ask it about testnet
+assets. Manivard runs it as a separate server and copies none of its code.
+
 ## Not searched yet
 
 - The hackathon's Builds tab on DoraHacks (not reachable from the session that ran this search).

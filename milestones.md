@@ -35,12 +35,13 @@ and credits each once; a live XLM deposit was credited within 1 s and a `TRAP` d
 
 Not done, next in order:
 
-1. M4 done: USDC credited (`05b1e7d7…`), look-alike USDC (`6e180810…`) and `TRAP` (`fa02e4ef…`) quarantined. The
-   `TRAP` verdict comes from Umbra's own Horizon flag check, because the pinned `assay serve` scans only mainnet.
-   When Assay scans testnet: bump the pin, run `assay serve` against testnet Horizon, send `TRAP` with
-   `MANIVARD_ASSAY_URL` set, record that tx too, and note in `docs/prior-work.md` that Assay's testnet support was
-   added during the hackathon.
-   M5 in progress: deposit page (address, copy, QR, balances, live deposits over SSE), operator view with a refund
+1. M4 done: USDC credited (`05b1e7d7…`), look-alike USDC (`6e180810…`) and `TRAP` (`fa02e4ef…`) quarantined, then
+   `TRAP` quarantined again with Assay as the evidence source (`30610f9c…`, `assay serve` v0.1.0 on testnet, policy
+   `manivard-testnet` v2, Horizon flags as the fallback). Assay's testnet support was added during the hackathon,
+   noted in `docs/prior-work.md`.
+   M5 done: lifecycle, journal, payment intents and decision records; a live intent payment (`6a57a125…`) went
+   `paid` with one balanced entry.
+   UI so far: deposit page (address, copy, QR, balances, live deposits over SSE), operator view with a refund
    command per row, loading, empty and error states, a Stellar Wallets Kit send (server builds, wallet signs) and
    one-click `TRAP` and look-alike USDC sends. QA checklist run on these screens on Dec 16 (`docs/ui-qa.md`):
    Lighthouse 100 in all four categories on mobile and desktop (96 best practices on the missing-account page),
@@ -164,7 +165,7 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
 **Done when**
 - [x] Testnet USDC deposit → `credit`; trap asset and fake USDC → `quarantine`, each with its reason stored
   (USDC `05b1e7d7…`; look-alike `6e180810…`; `TRAP` `fa02e4ef…`, by issuer flags read from Horizon while the
-  pinned Assay scans only mainnet)
+  pinned Assay scanned only mainnet; with Assay as the evidence: `30610f9c…`)
 - [x] Assay stopped → new deposits go to `hold`, never `credit` (test: `TestWatcherHoldsWhenAssayIsDown`, `TestFailsClosed`)
 - [x] Both tx hashes in the README
 
@@ -176,15 +177,15 @@ sends) is kept: it becomes the operator console and the customer top-up path. It
 
 Order rule: **core before reliability before intelligence.** Each milestone ends with a working, tested result.
 
-## M4 (finish): Assay evidence on testnet (Dec 16 to Dec 17, in progress)
+## M4 (finish): Assay evidence on testnet (done Dec 16)
 
 - When Assay scans testnet: bump the pin, run `assay serve` against testnet Horizon, send `TRAP` with
   `MANIVARD_ASSAY_URL` set, record the tx, and note in `docs/prior-work.md` that Assay's testnet support was added
   during the hackathon (in Assay's repo).
 
 **Done when**
-- [ ] A `TRAP` quarantine whose evidence source is Assay, tx in the README
-- [ ] The Horizon flag check stays as a fallback and is named as the evidence source when used
+- [x] A `TRAP` quarantine whose evidence source is Assay, tx in the README
+- [x] The Horizon flag check stays as a fallback and is named as the evidence source when used
 
 ## M5: Financial core: intents, lifecycle, journal, decisions (Dec 17 to Dec 19)
 

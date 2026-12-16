@@ -23,10 +23,10 @@ Status: early. Working on testnet:
 - Umbra's rules: credit allow-listed assets (XLM and Circle's testnet USDC), quarantine a look-alike `USDC` from
   another issuer or an asset whose issuer can claw back or freeze it (read from Horizon), and hold anything they
   cannot decide or whose evidence is missing or stale. Every decision stores its policy version and evidence and can
-  be replayed.
+  be replayed. Under the default policy (`manivard-testnet` v2) Umbra asks a self-run `assay serve` first and falls
+  back to the issuer's Horizon flags when Assay cannot answer.
 
-Does not work yet: Umbra's Assay check on testnet assets, because the pinned `assay serve` (`4dd20d342fa6`) scans
-only mainnet assets; an asset that passes the other rules is held until it does. Webhooks, reconciliation and the
+Does not work yet: webhooks, reconciliation and the
 intelligence layer are not built. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
 states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
 [docs/security.md](docs/security.md).
@@ -80,7 +80,15 @@ recorded nothing new: one row, one credit.
 
 The `TRAP` issuer `GBG7MG3C…6K6K` has `auth_revocable` and `auth_clawback_enabled` set: check
 `https://horizon-testnet.stellar.org/accounts/GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K`, field
-`flags`. Umbra read those flags itself; the `TRAP` verdict did not come from Assay (see "How I use Assay").
+`flags`. Umbra read those flags itself; the `TRAP` verdict above did not come from Assay (see "How I use Assay").
+
+**Umbra with Assay (M4, finished in M5):** the same contract, `manivardd` with policy `manivard-testnet` v2 and
+`assay serve` v0.1.0 (`-network testnet`, testnet Horizon), Dec 16:
+
+| Deposit | Tx | Result |
+|---|---|---|
+| 5 `TRAP` to user 10003's `W...` address | [`30610f9c…`](https://stellar.expert/explorer/testnet/tx/30610f9cb98e70533ab38d07d651bc8b51cbddc1e7b5955504872b42f8bbde0e) | `quarantined`, evidence source `assay`: "issuer can claw back TRAP after it is credited", Assay severity `high`; Assay could not reach stellar.expert for its reputation check, which the decision record says, and v2 acts on the checks that concluded. One journal entry: debit `custody`, credit `quarantine`, 50000000 each. |
+| 5 `TRAP` to mux id 3004, which no customer is registered under | [`50f667fb…`](https://stellar.expert/explorer/testnet/tx/50f667fb169b2d56a8defabc83d8a2247ebb0e205a11d839df054b97458b771d) | `unattributed`, with no Umbra decision: the funds sit in the `unattributed` account until an operator acts. |
 
 **Payment intents and the journal (M5):** `manivardd` with the lifecycle, Dec 16. An intent for 2.5 USDC
 (`pi_04233378858ba9d0d302ca207f7bd923`, order `m5-proof-1`) got mux id 4294967296, the first in the intent range,
@@ -108,7 +116,7 @@ go run ./cmd/manivardd
 Optional: `MANIVARD_RPC_URL` (default `https://soroban-testnet.stellar.org`), `MANIVARD_NETWORK_PASSPHRASE` (default
 testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor; default the latest ledger, so no
 backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen files in `internal/umbra/policies`; default
-`manivard-testnet/v1`, which allows XLM and Circle's testnet USDC),
+`manivard-testnet/v2`, which allows XLM and Circle's testnet USDC),
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
 (see "Demo exchange") and `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip).
@@ -187,7 +195,7 @@ configuration:
   uses).
 - Run `manivardd` with `MANIVARD_RPC_URL` set to a mainnet RPC provider, `MANIVARD_NETWORK_PASSPHRASE` set to
   `Public Global Stellar Network ; September 2015` (Horizon then defaults to `https://horizon.stellar.org`), and
-  `MANIVARD_POLICY=manivard-public/v1` (the default on that passphrase), which allows XLM and Circle's mainnet USDC.
+  `MANIVARD_POLICY=manivard-public/v2` (the default on that passphrase), which allows XLM and Circle's mainnet USDC.
 
 Two things are not just configuration. The Assay registry the contract checks exists only on testnet, so on mainnet
 only allow-listed assets would sweep until a mainnet registry exists. And the contract has not been audited.
@@ -204,22 +212,28 @@ Both names describe what the parts do.
 ## How I use Assay and Plumbline
 
 I built both before this hackathon. Manivard depends on them and copies none of their code. Plumbline runs in CI,
-and the deposit contract calls Assay's on-chain registry. The daemon's HTTP check is built but cannot scan testnet
-assets yet (see below).
+and the deposit contract calls Assay's on-chain registry. Assay's testnet scanning (`-network testnet`, tagged
+`v0.1.0` on Dec 16 2026) was added in Assay's own repository during the hackathon window; before it, the daemon's
+HTTP check could not scan testnet assets.
 
 **[Assay](https://github.com/use-assay/Assay)** answers one question about a Stellar asset: can its issuer take or
 freeze the tokens after you hold them? Umbra needs that answer for every deposit, and Manivard asks it twice:
 
-- **Before crediting (built, not yet working on testnet):** `manivardd` calls a self-run `assay serve` over its HTTP
-  API (`internal/umbra/assayclient`, `MANIVARD_ASSAY_URL`). An issuer that can claw back or freeze, or severity high
-  or critical, means `quarantine`; an error, a degraded scan, a stale report or an unknown asset means `hold`, never
-  `credit`. The pinned build, `github.com/use-assay/assay@v0.0.0-20261202005312-4dd20d342fa6`, always scans against
-  mainnet: pointed at testnet Horizon it answers `502 upstream_unavailable` ("network declared Public Global Stellar
-  Network … but Horizon … serves Test SDF Network"). Umbra holds those deposits, as it should.
-- **Umbra's own issuer check (built, works on testnet):** independent of Assay, `manivardd` reads the issuer's
-  account flags from Horizon (`internal/horizon`, `MANIVARD_HORIZON_URL`) and quarantines an asset whose issuer has
-  `AUTH_CLAWBACK_ENABLED` or `AUTH_REVOCABLE`. This is a plain read of two ledger flags, not Assay's engine, which
-  also weighs reputation, home domain and history. Allow-listed assets such as Circle's USDC skip it.
+- **Before crediting (works on testnet):** `manivardd` calls a self-run `assay serve` over its HTTP API
+  (`internal/umbra/assayclient`, `MANIVARD_ASSAY_URL`), tested against `github.com/use-assay/assay@v0.1.0`:
+  `go install github.com/use-assay/assay/cmd/assay@v0.1.0`, then
+  `assay serve -addr 127.0.0.1:8090 -horizon https://horizon-testnet.stellar.org -network testnet`. An issuer that
+  can claw back or freeze, or severity high or critical, means `quarantine`; an error, a stale report or an unknown
+  asset means `hold`, never `credit`. A report one of whose checks could not conclude is used under policy v2 only
+  for what the other checks found (clawback, freeze or high severity quarantine) and never credits; v1 holds it.
+  The earlier pin, `4dd20d342fa6`, always scanned against mainnet and answered `502 upstream_unavailable` for
+  testnet Horizon, so Umbra held those deposits.
+- **Umbra's own issuer check (fallback):** `manivardd` reads the issuer's account flags from Horizon
+  (`internal/horizon`, `MANIVARD_HORIZON_URL`) and quarantines an asset whose issuer has `AUTH_CLAWBACK_ENABLED` or
+  `AUTH_REVOCABLE`. Under v2 it runs only when Assay is not configured or cannot answer, and the decision then names
+  `horizon_flags` as its evidence source; it can quarantine, never credit. This is a plain read of two ledger flags,
+  not Assay's engine, which also weighs reputation, home domain and history. Allow-listed assets such as Circle's
+  USDC skip it.
 - **Before sweeping (built):** the deposit contract calls Assay's on-chain `get_safety(asset)` and refuses to move an
   asset with no attestation, a stale one, high severity, or an issuer that can freeze or claw back, even if the
   daemon got it wrong. Assets the admin allow-lists, such as Circle's USDC, whose issuer keeps a freeze power,
@@ -238,6 +252,7 @@ rules: `missing-auth`, `panic-in-contract` and `unchecked-arithmetic`. It is a l
 Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
 
 - **Assay** (https://github.com/use-assay/Assay): asset safety scanner, used as a dependency as described above.
+  Its testnet scanning (`v0.1.0`, Dec 16 2026) was added in Assay's repository during the hackathon window.
 - **Plumbline** (https://github.com/use-plumbline/plumbline): Soroban contract linter.
 - **anti-ai-frontend-ui** (https://github.com/Fury03/anti-ai-frontend-ui, MIT): UI skill, vendored under
   `.claude/skills/` at commit `b11cbc7`.
@@ -254,6 +269,7 @@ Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
 | Postgres | 16 | `.github/workflows/ci.yml` (test service) |
 | staticcheck | 2026.2.2 | `.github/workflows/ci.yml` |
 | Plumbline | v0.1.0 | `.github/workflows/ci.yml` |
+| Assay (`assay serve`, run beside `manivardd`) | v0.1.0 | this table and "How I use Assay"; Manivard does not import it |
 
 The network runs Protocol 30 on testnet (RPC `getVersionInfo`). The JS SDK is not a dependency yet; it gets pinned
 when the SDK lands.
