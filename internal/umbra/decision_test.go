@@ -21,7 +21,9 @@ import (
 // Released policy files may never change. Adding a version means adding its hash here.
 var releasedPolicyHashes = map[string]string{
 	"manivard-public/v1":  "4bac370b38cbbd67e36085f7ec485f5c69e3ccb5c34424f0760b338a0989a680",
+	"manivard-public/v2":  "6204feda649c417dd6769c7eb6c153dfe6434b9ad630a65c4f4ea739a55731a4",
 	"manivard-testnet/v1": "e6ebafe644e564759930caaa9a3d0cbcc676cb16d2e31807081368483ed388b1",
+	"manivard-testnet/v2": "e76572cd9ac8857b2185cf68242335782c69b1146894a7643e66a20af759b44c",
 }
 
 func TestPolicyFilesAreFrozen(t *testing.T) {

@@ -1,0 +1,20 @@
+{
+  "id": "manivard-public",
+  "version": 2,
+  "description": "Mainnet deposit policy. Credit XLM and Circle's USDC without asking Assay; quarantine look-alikes. Ask Assay about everything else first; if Assay is not configured or cannot answer, the issuer's Horizon flags are the fallback, which can quarantine a clawback or freeze issuer but never credit. An Assay report one of whose checks could not conclude is used for what its other checks found: clawback, freeze or high severity quarantine, and nothing else credits. Evidence older than the limits below is not used: the deposit is held.",
+  "allow": [
+    "native",
+    "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+  ],
+  "ceilings": {},
+  "default_ceiling": "",
+  "max_evidence_age_seconds": {
+    "horizon_flags": 300,
+    "assay": 3600
+  },
+  "evidence_order": [
+    "assay",
+    "horizon_flags"
+  ],
+  "assay_incomplete": "use_determined"
+}

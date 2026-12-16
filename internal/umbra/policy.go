@@ -47,20 +47,37 @@ type Policy struct {
 	// MaxAge is how old each kind of evidence may be when a decision uses it. Sources
 	// it does not list use the defaults (flags 5 min, Assay 1 h).
 	MaxAge map[string]time.Duration
+	// EvidenceOrder is the order outside evidence is consulted in. The default,
+	// horizon_flags then assay, is policy v1's. With assay first, Horizon flags are the
+	// fallback when Assay cannot be used: they can quarantine, never credit.
+	EvidenceOrder []string
+	// AssayIncomplete says what an Assay report in state "unknown" (a check could not
+	// conclude) is worth. "hold" (the default) holds it. "use_determined" acts on what
+	// the determined checks found: clawback, freeze or high severity quarantine; it
+	// never credits on an incomplete report.
+	AssayIncomplete string
 	// CacheTTL is how long the engine reuses a fetched piece of evidence. Errors are
 	// never cached. Zero means 60 s. An engine setting, not part of the policy's hash.
 	CacheTTL time.Duration
 }
 
 type policyFile struct {
-	ID             string            `json:"id"`
-	Version        int               `json:"version"`
-	Description    string            `json:"description,omitempty"`
-	Allow          []string          `json:"allow"`
-	Ceilings       map[string]string `json:"ceilings"`
-	DefaultCeiling string            `json:"default_ceiling"`
-	MaxAgeSeconds  map[string]int64  `json:"max_evidence_age_seconds"`
+	ID              string            `json:"id"`
+	Version         int               `json:"version"`
+	Description     string            `json:"description,omitempty"`
+	Allow           []string          `json:"allow"`
+	Ceilings        map[string]string `json:"ceilings"`
+	DefaultCeiling  string            `json:"default_ceiling"`
+	MaxAgeSeconds   map[string]int64  `json:"max_evidence_age_seconds"`
+	EvidenceOrder   []string          `json:"evidence_order,omitempty"`
+	AssayIncomplete string            `json:"assay_incomplete,omitempty"`
 }
+
+// Values of AssayIncomplete.
+const (
+	AssayIncompleteHold          = "hold"
+	AssayIncompleteUseDetermined = "use_determined"
+)
 
 // ParsePolicy reads a policy file.
 func ParsePolicy(b []byte) (Policy, error) {
@@ -108,6 +125,20 @@ func ParsePolicy(b []byte) (Policy, error) {
 		}
 		p.MaxAge[src] = time.Duration(s) * time.Second
 	}
+	if f.EvidenceOrder != nil {
+		want := []string{SourceAssay, SourceHorizonFlags}
+		got := slices.Sorted(slices.Values(f.EvidenceOrder))
+		if !slices.Equal(got, want) {
+			return Policy{}, fmt.Errorf("policy %s v%d: evidence_order must list %q and %q once each", f.ID, f.Version, SourceHorizonFlags, SourceAssay)
+		}
+		p.EvidenceOrder = f.EvidenceOrder
+	}
+	switch f.AssayIncomplete {
+	case "", AssayIncompleteHold, AssayIncompleteUseDetermined:
+		p.AssayIncomplete = f.AssayIncomplete
+	default:
+		return Policy{}, fmt.Errorf("policy %s v%d: assay_incomplete %q: want %q or %q", f.ID, f.Version, f.AssayIncomplete, AssayIncompleteHold, AssayIncompleteUseDetermined)
+	}
 	return p, nil
 }
 
@@ -141,6 +172,10 @@ func ReleasedPolicies() []string {
 	return out
 }
 
+func (p Policy) assayFirst() bool {
+	return len(p.EvidenceOrder) > 0 && p.EvidenceOrder[0] == SourceAssay
+}
+
 func (p Policy) maxAge(source string) time.Duration {
 	if d, ok := p.MaxAge[source]; ok {
 		return d
@@ -164,6 +199,8 @@ func (p Policy) Hash() string {
 	for src := range defaultMaxAge {
 		f.MaxAgeSeconds[src] = int64(p.maxAge(src) / time.Second)
 	}
+	// Left out when unset, so policies written before these fields keep their hash.
+	f.EvidenceOrder, f.AssayIncomplete = p.EvidenceOrder, p.AssayIncomplete
 	b, _ := json.Marshal(f) // maps marshal with sorted keys
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])

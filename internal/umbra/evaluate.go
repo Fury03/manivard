@@ -48,19 +48,15 @@ func evaluate(p Policy, in Input, src source, at time.Time, interrupted string) 
 		return verdict(Hold, SourcePolicy, CodeNativeNotAllowed, false, "native XLM is not on the allow list")
 	}
 
+	if p.assayFirst() {
+		return assayThenFlags(p, in, src, at, name)
+	}
 	if f := src.flags(in.Asset.Issuer); !f.Skipped {
 		if v, bad := unusable(p, f, at, "the flags of "+name+"'s issuer from Horizon"); bad {
 			return v
 		}
-		switch {
-		case f.Flags.AuthClawbackEnabled:
-			return verdict(Quarantine, SourceHorizonFlags, CodeIssuerClawback, false,
-				fmt.Sprintf("issuer %s has AUTH_CLAWBACK_ENABLED (Horizon): it can take %s back after it is credited",
-					in.Asset.Issuer, in.Asset.Code))
-		case f.Flags.AuthRevocable:
-			return verdict(Quarantine, SourceHorizonFlags, CodeIssuerRevocable, false,
-				fmt.Sprintf("issuer %s has AUTH_REVOCABLE (Horizon): it can freeze %s after it is credited",
-					in.Asset.Issuer, in.Asset.Code))
+		if v, ok := flagVerdict(in, f); ok {
+			return v
 		}
 	}
 
@@ -75,11 +71,52 @@ func evaluate(p Policy, in Input, src source, at time.Time, interrupted string) 
 	return judge(p, in, name, *r.Report)
 }
 
+// assayThenFlags asks Assay first. When Assay is not configured or its report cannot be
+// used, the issuer's Horizon flags are the fallback: they quarantine a clawback or freeze
+// issuer, and otherwise the deposit is held for the reason Assay could not be used.
+func assayThenFlags(p Policy, in Input, src source, at time.Time, name string) Verdict {
+	r := src.report(in.Asset)
+	var held Verdict
+	switch v, bad := unusable(p, r, at, "Assay's report on "+name); {
+	case r.Skipped:
+		held = verdict(Hold, SourceNone, CodeAssayNotConfigured, false,
+			name+" is not on the allow list and no Assay server is configured")
+	case bad:
+		held = v
+	default:
+		return judge(p, in, name, *r.Report)
+	}
+	if f := src.flags(in.Asset.Issuer); !f.Skipped {
+		if _, bad := unusable(p, f, at, ""); !bad {
+			if v, ok := flagVerdict(in, f); ok {
+				return v
+			}
+		}
+	}
+	return held
+}
+
+// flagVerdict quarantines an asset whose issuer can claw back or freeze it.
+func flagVerdict(in Input, f Item) (Verdict, bool) {
+	switch {
+	case f.Flags.AuthClawbackEnabled:
+		return verdict(Quarantine, SourceHorizonFlags, CodeIssuerClawback, false,
+			fmt.Sprintf("issuer %s has AUTH_CLAWBACK_ENABLED (Horizon): it can take %s back after it is credited",
+				in.Asset.Issuer, in.Asset.Code)), true
+	case f.Flags.AuthRevocable:
+		return verdict(Quarantine, SourceHorizonFlags, CodeIssuerRevocable, false,
+			fmt.Sprintf("issuer %s has AUTH_REVOCABLE (Horizon): it can freeze %s after it is credited",
+				in.Asset.Issuer, in.Asset.Code)), true
+	}
+	return Verdict{}, false
+}
+
 // unusable holds when a piece of evidence is missing, failed, or older than the policy
 // allows.
 func unusable(p Policy, it Item, at time.Time, what string) (Verdict, bool) {
+	incomplete := it.Undetermined && it.Report != nil && p.AssayIncomplete == AssayIncompleteUseDetermined
 	switch {
-	case it.Error != "" || (it.Flags == nil && it.Report == nil):
+	case (it.Error != "" && !incomplete) || (it.Flags == nil && it.Report == nil):
 		msg := it.Error
 		if msg == "" {
 			msg = "no data"
@@ -106,6 +143,9 @@ func judge(p Policy, in Input, name string, r assayclient.Report) Verdict {
 		}
 	}
 	v := Verdict{Source: SourceAssay, Codes: []string{CodeAssaySeverity + sev}}
+	if p.AssayIncomplete == AssayIncompleteUseDetermined && !r.Stale && r.State == "unknown" {
+		return judgeIncomplete(v, name, r, reasons)
+	}
 	switch {
 	case r.Stale || r.State != "valid":
 		v.Kind, v.Retry, v.Codes = Hold, true, append(v.Codes, CodeAssayNotCurrent)
@@ -125,6 +165,26 @@ func judge(p Policy, in Input, name string, r assayclient.Report) Verdict {
 		return ceiling(p, in, v)
 	default:
 		v.Kind, v.Reasons = Hold, append(reasons, fmt.Sprintf("severity %q is not one Umbra credits", r.Severity))
+	}
+	return v
+}
+
+// judgeIncomplete acts on an Assay report one of whose checks could not conclude. What
+// the determined checks found can still quarantine; nothing here credits.
+func judgeIncomplete(v Verdict, name string, r assayclient.Report, reasons []string) Verdict {
+	note := fmt.Sprintf("Assay could not conclude %s; the verdict rests on the checks that did", strings.Join(r.UndeterminedChecks, ", "))
+	switch {
+	case r.Has(assayclient.MechanicAuthClawbackEnabled):
+		v.Kind, v.Codes = Quarantine, append([]string{CodeIssuerClawback}, v.Codes...)
+		v.Reasons = append([]string{"issuer can claw back " + name + " after it is credited"}, append(reasons, note)...)
+	case r.Has(assayclient.MechanicAuthRevocable):
+		v.Kind, v.Codes = Quarantine, append([]string{CodeIssuerRevocable}, v.Codes...)
+		v.Reasons = append([]string{"issuer can freeze " + name + " after it is credited"}, append(reasons, note)...)
+	case r.Severity == assayclient.High || r.Severity == assayclient.Critical:
+		v.Kind, v.Reasons = Quarantine, append(reasons, note)
+	default:
+		v.Kind, v.Retry, v.Codes = Hold, true, append(v.Codes, CodeAssayNotCurrent)
+		v.Reasons = append(reasons, note, "an incomplete report never credits")
 	}
 	return v
 }

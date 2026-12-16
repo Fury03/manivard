@@ -30,6 +30,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"sync"
@@ -93,15 +94,17 @@ type Input struct {
 // Decision is a verdict with everything needed to reproduce it.
 type Decision struct {
 	Verdict
-	Asset         string    `json:"asset"`
-	Amount        string    `json:"amount"`
-	Customer      string    `json:"customer"`
-	PolicyID      string    `json:"policy_id"`
-	PolicyVersion int       `json:"policy_version"`
-	PolicyHash    string    `json:"policy_hash"`
-	Evidence      Evidence  `json:"evidence"`
-	EvidenceHash  string    `json:"evidence_hash"`
-	EvaluatedAt   time.Time `json:"evaluated_at"`
+	Asset         string   `json:"asset"`
+	Amount        string   `json:"amount"`
+	Customer      string   `json:"customer"`
+	PolicyID      string   `json:"policy_id"`
+	PolicyVersion int      `json:"policy_version"`
+	PolicyHash    string   `json:"policy_hash"`
+	Evidence      Evidence `json:"evidence"`
+	EvidenceHash  string   `json:"evidence_hash"`
+	// EvaluatedAt is when the decision started: the time evidence ages are measured
+	// against, so evidence fetched during the decision can be a little later.
+	EvaluatedAt time.Time `json:"evaluated_at"`
 	// EvidenceFetchedAt is when the evidence that settled it was fetched; the
 	// evaluation time when the policy alone settled it.
 	EvidenceFetchedAt time.Time `json:"evidence_fetched_at"`
@@ -121,10 +124,13 @@ type Item struct {
 	Subject   string    `json:"subject"`
 	FetchedAt time.Time `json:"fetched_at"`
 	// Skipped is set when the source is not configured on this server.
-	Skipped bool                `json:"skipped,omitempty"`
-	Error   string              `json:"error,omitempty"`
-	Flags   *horizon.Flags      `json:"flags,omitempty"`
-	Report  *assayclient.Report `json:"report,omitempty"`
+	Skipped bool   `json:"skipped,omitempty"`
+	Error   string `json:"error,omitempty"`
+	// Undetermined is set with Error when Assay answered but one of its checks could not
+	// conclude; Report then holds that incomplete report.
+	Undetermined bool                `json:"undetermined,omitempty"`
+	Flags        *horizon.Flags      `json:"flags,omitempty"`
+	Report       *assayclient.Report `json:"report,omitempty"`
 }
 
 // Hash is the SHA-256 of the evidence's JSON.
@@ -283,7 +289,11 @@ func (e *Engine) fetch(source, subject string, get func() (Item, error)) Item {
 	it, err := get()
 	it.Source, it.Subject, it.FetchedAt = source, subject, stamp(e.now())
 	if err != nil {
-		return Item{Source: source, Subject: subject, FetchedAt: it.FetchedAt, Error: err.Error()}
+		failed := Item{Source: source, Subject: subject, FetchedAt: it.FetchedAt, Error: err.Error()}
+		if errors.Is(err, assayclient.ErrUndetermined) && it.Report != nil {
+			failed.Undetermined, failed.Report = true, it.Report
+		}
+		return failed
 	}
 	e.mu.Lock()
 	e.cache[key] = it
