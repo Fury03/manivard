@@ -41,7 +41,8 @@ asset reaching the treasury by mistake. It does not protect against a compromise
 - **Property and fuzz tests.** `src/model.rs` runs random sequences of deposits, attestations, allow-list changes,
   sweeps and refunds by the admin and by a stranger. After every step it checks that, for each asset, contract
   balance + swept + refunded = deposited, and that each sweep outcome matches the gate's rules. It runs as a proptest
-  (256 cases in `cargo test`) and as a `cargo fuzz` target (`sweep_refund`). Two bugs planted by hand (skipping the
+  (256 cases of up to 40 operations in `cargo test`) and as a `cargo fuzz` target (`sweep_refund`): 28,331 runs in
+  10 minutes on Dec 16 with no crash, though libFuzzer's inputs only grew to 29 bytes, which is a few operations. Two bugs planted by hand (skipping the
   clawback check, not recording a refund) were each caught.
 
 ## The standards, section by section

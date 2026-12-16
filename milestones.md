@@ -22,20 +22,23 @@ focused session each; the dates are targets, the order is the rule.
 
 ## Status, Dec 16
 
-Done: repo scaffold, CI workflow (each step run locally), UI skill vendored, prior-work search,
-`internal/address` (W- address encode and parse, checked against Stellar CLI 30.0.1), and the M1 testnet transfers.
-**M1 go/no-go: go** (evidence in `docs/m1-spike.md`).
+Done: M0 except the items below, M1 (**go**, evidence in `docs/m1-spike.md`), and M2: the deposit contract with
+`sweep` and `refund`, deployed on testnet with a refused trap sweep and a refund on record (README, "On testnet").
 
 Not done, next in order:
 
-1. Rest of M1: try a wallet send through Stellar Wallets Kit, and check the Sozu faucet's USDC issuer.
-2. Rest of M0: see CI green on GitHub (it runs on every push), then on `main`; check `/anti-ai-frontend-ui` loads
-   in a new session; search the DoraHacks Builds tab for prior work.
-3. M2: sweep and refund in `contracts/deposit`.
+1. M3: the watcher. Use `getEvents` (the public testnet RPC has no `queryEvents`). A SAC `transfer` event has four
+   topics (`transfer`, from, to, asset name) and data `{amount, to_muxed_id}` for a `W...` destination or a bare
+   `i128` otherwise. Compute `deposit_ref` as `sha256(tx hash || event index as 4 big-endian bytes)`, the same value
+   the contract's `refund` takes.
+2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
+   Assay's live attestations are months old and USDC and XLM have none.
+3. Rest of M1: try a wallet send through Stellar Wallets Kit; check the Sozu faucet's USDC issuer.
+4. Rest of M0: check `/anti-ai-frontend-ui` loads in a new session; search the DoraHacks Builds tab for prior work.
 
 Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
-(https://github.com/stellar/stellar-cli/releases/tag/v30.0.1), not `cargo install`. The public testnet RPC has no
-`queryEvents`; use `getEvents`.
+(https://github.com/stellar/stellar-cli/releases/tag/v30.0.1), not `cargo install`. Build the contract with
+`stellar contract build`; soroban-sdk 30 refuses a plain `cargo build` of the wasm.
 
 ---
 
@@ -55,7 +58,7 @@ Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
 
 **Done when**
 - [x] `plan.md`, `CLAUDE.md`, `milestones.md` are in the repo
-- [ ] CI runs green on `main`, including the Plumbline step
+- [x] CI runs green on `main`, including the Plumbline step (Go, contract, Plumbline and gitleaks jobs)
 - [ ] `/anti-ai-frontend-ui` is available in a Claude Code session opened in the repo
 - [x] README states Assay is earlier work used as a dependency, not copied
 - [x] `docs/prior-work.md` lists what the Ecosystem DB search found, with links
@@ -107,10 +110,12 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
 - `scripts/deploy-testnet.sh` prints the contract id.
 
 **Done when**
-- [ ] `cargo test` (including the property tests) and Plumbline pass with no errors
-- [ ] `cargo fuzz` target runs for at least 10 minutes locally with no crash (command in the README)
-- [ ] Contract deployed on testnet, id and deploy tx hash in the README
-- [ ] A sweep of a trap asset is refused on testnet (tx hash recorded)
+- [x] `cargo test` (including the property tests) and Plumbline pass with no errors
+- [x] `cargo fuzz` target runs for at least 10 minutes locally with no crash (command in the README): 28,331
+      runs in 601 s on Dec 16, no crash. libFuzzer's input limit only grew to 29 bytes, so it reached short
+      sequences; the proptest covers sequences of up to 40 operations.
+- [x] Contract deployed on testnet, id and deploy tx hash in the README
+- [x] A sweep of a trap asset is refused on testnet (tx hash recorded: `7936eca0…`, README)
 
 ## M3: Watcher credits deposits (Dec 17 to Dec 19)
 
