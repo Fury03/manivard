@@ -7,12 +7,20 @@ import {
 
 // depositTable is shared by the console, the top-up page and the intent page. Rows open the
 // deposit; on phones each row becomes a short block.
-export function depositTable(list, { showFor = false } = {}) {
+function sortHead(label, key, sort, onSort, cls = "") {
+  if (!onSort) return h("th", { scope: "col", class: cls }, label);
+  const active = sort && sort.key === key;
+  const arrow = active ? (sort.dir === "asc" ? " ↑" : " ↓") : "";
+  return h("th", { scope: "col", class: cls, "aria-sort": active ? (sort.dir === "asc" ? "ascending" : "descending") : "none" },
+    h("button", { type: "button", class: "th-sort", onclick: () => onSort(key) }, label + arrow));
+}
+
+export function depositTable(list, { showFor = false, sort = null, onSort = null } = {}) {
   const head = h("tr", {},
-    h("th", { scope: "col" }, "When"),
+    sortHead("When", "when", sort, onSort),
     showFor ? h("th", { scope: "col" }, "For") : null,
     h("th", { scope: "col" }, "Asset"),
-    h("th", { scope: "col", class: "num" }, "Amount"),
+    sortHead("Amount", "amount", sort, onSort, "num"),
     h("th", { scope: "col" }, "State"),
     h("th", { scope: "col" }, "Why"),
     h("th", { scope: "col" }, "Transaction"));
@@ -85,6 +93,19 @@ export async function depositsList(c) {
   if (gen !== state.gen) return;
 
   const announce = h("p", { class: "visually-hidden", "aria-live": "polite" });
+  let q = new URLSearchParams(location.search).get("q") || "";
+  let sort = { key: "when", dir: "desc" };
+  const search = h("input", { type: "search", id: "search", class: "search", autocomplete: "off", value: q,
+    placeholder: "Search asset, account, reason or hash", "aria-label": "Search deposits" });
+  const matchCount = h("span", { class: "muted", "aria-live": "polite" });
+  const matches = (d) => !q || [d.asset.code, d.user_id, d.customer_id, d.intent_id, d.tx_hash, d.state, d.display, ...(d.reasons || [])]
+    .some((v) => v && String(v).toLowerCase().includes(q.toLowerCase()));
+  const onSort = (key) => { sort = { key, dir: sort.key === key && sort.dir === "desc" ? "asc" : "desc" }; render(); };
+  search.addEventListener("input", () => {
+    q = search.value.trim();
+    history.replaceState(null, "", q ? `${location.pathname}?${new URLSearchParams({ ...(f ? { state: f } : {}), q })}` : location.pathname + (f ? `?state=${f}` : ""));
+    render();
+  });
   const figures = h("div");
   const filterBar = h("ul", { class: "filters", "aria-label": "Show" });
   const list = h("div");
@@ -104,7 +125,10 @@ export async function depositsList(c) {
     mount(filterBar, filters.map(([v, label]) => h("li", {},
       h("a", { href: v ? `/ops?state=${v}` : "/ops", "aria-current": v === f ? "true" : null }, label))));
 
-    const rows = all.filter((d) => inFilter(d, f));
+    const rows = all.filter((d) => inFilter(d, f) && matches(d));
+    const dir = sort.dir === "asc" ? 1 : -1;
+    rows.sort((a, b) => dir * (sort.key === "amount" ? Number(BigInt(a.amount) - BigInt(b.amount)) : new Date(a.closed_at) - new Date(b.closed_at)));
+    matchCount.textContent = q ? `${rows.length} of ${all.length} match` : "";
     if (!all.length) {
       mount(list, h("p", { class: "empty" }, h("strong", {}, "No deposits yet"),
         "A deposit appears here a few seconds after its ledger closes. Open a ", h("a", { href: "/" }, "top-up account"),
@@ -114,11 +138,11 @@ export async function depositsList(c) {
         f === "" ? "Held, quarantined, unattributed and failed deposits appear here. " : "",
         h("a", { href: "/ops?state=all" }, "Show all deposits"), "."));
     } else {
-      mount(list, depositTable(rows, { showFor: true }));
+      mount(list, depositTable(rows, { showFor: true, sort, onSort }));
     }
   }
   render();
-  mount(body, figures, filterBar, list, announce);
+  mount(body, figures, h("div", { class: "searchbar" }, search, matchCount), filterBar, list, announce);
 
   const refresh = debounce(async () => {
     try { all = await load(); if (gen === state.gen) render(); } catch { /* the next event or reconnect reloads */ }

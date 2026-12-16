@@ -1,6 +1,6 @@
 // Manivard console and demo top-up pages. Plain JavaScript modules, no build step.
 // Each screen lives in its own file; this one builds the shell and routes between them.
-import { state, h, mount, icon, api, short, errorBox, connectLive, go } from "./js/lib.js";
+import { state, h, mount, icon, api, short, errorBox, connectLive, go, live, openDialog, depositStates } from "./js/lib.js";
 import { home, account } from "./js/topup.js";
 import { depositsList, depositDetail } from "./js/deposits.js";
 import { intentsList, intentDetail } from "./js/intents.js";
@@ -77,6 +77,53 @@ document.addEventListener("click", (e) => {
 
 window.addEventListener("popstate", route);
 window.addEventListener("manivard:route", () => { route(); main.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+
+// ---------- toasts: a deposit's state changes anywhere in the app ----------
+
+const toasts = h("div", { class: "toasts", "aria-live": "polite", role: "status" });
+document.body.append(toasts);
+const lastState = new Map();
+
+live.handlers.add((d) => {
+  const prev = lastState.get(d.id);
+  lastState.set(d.id, d.state);
+  if (prev === d.state) return;
+  const [word] = depositStates[d.state] || [d.state];
+  if (["Checking", "Crediting"].includes(word)) return; // only outcomes are worth an interruption
+  const toast = h("div", { class: "toast" },
+    h("p", {}, `${d.display} ${d.asset.code}: ${word.toLowerCase()}. `, h("a", { href: `/ops/deposits/${d.id}` }, "Open")),
+    h("button", { type: "button", class: "btn small icon-only", "aria-label": "Dismiss", onclick: () => toast.remove() }, icon("close", 16)));
+  toasts.append(toast);
+  setTimeout(() => toast.remove(), 8000);
+  while (toasts.children.length > 3) toasts.firstChild.remove();
+});
+
+// ---------- keyboard: / search, g then d, i, w, t to move, ? for the list ----------
+
+let gPending = false;
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select, textarea, dialog, [contenteditable]")) return;
+  if (gPending) {
+    gPending = false;
+    const to = { d: "/ops", i: "/ops/intents", w: "/ops/webhooks", t: "/" }[e.key];
+    if (to) { e.preventDefault(); go(to); }
+    return;
+  }
+  if (e.key === "g") { gPending = true; setTimeout(() => { gPending = false; }, 1200); return; }
+  if (e.key === "/") {
+    const s = document.getElementById("search");
+    if (s) { e.preventDefault(); s.focus(); s.select(); }
+  } else if (e.key === "?") {
+    openDialog("Keyboard shortcuts", h("dl", { class: "shortcuts" },
+      h("dt", {}, h("kbd", {}, "/")), h("dd", {}, "Search deposits"),
+      h("dt", {}, h("kbd", {}, "j"), " ", h("kbd", {}, "k")), h("dd", {}, "Move down and up a list"),
+      h("dt", {}, h("kbd", {}, "Enter")), h("dd", {}, "Open the highlighted row"),
+      h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "d")), h("dd", {}, "Go to Deposits"),
+      h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "i")), h("dd", {}, "Go to Payment intents"),
+      h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "w")), h("dd", {}, "Go to Webhooks"),
+      h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "t")), h("dd", {}, "Go to Top-up account")), { labelledby: "kb-h" });
+  }
+});
 
 (async function start() {
   buildNav();

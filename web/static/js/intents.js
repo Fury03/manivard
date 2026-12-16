@@ -1,7 +1,7 @@
 // Payment intents: one W... address per payment.
 import {
   state, h, mount, api, postJSON, short, when, absolute, status, intentStates, errorBox, loading, assetCell, command,
-  copyButton, addressBlock, crumb, facts, liveLabel, onLive, debounce, rowNav, openDialog, go,
+  copyButton, addressBlock, crumb, facts, liveLabel, onLive, every, debounce, rowNav, openDialog, go,
 } from "./lib.js";
 import { depositTable } from "./deposits.js";
 
@@ -155,7 +155,7 @@ export async function intentDetail(c, id) {
             ["Amount", `${it.display} ${it.asset.code}`],
             ["Received", `${it.received_display || "0"} ${it.asset.code}`],
             ["Created", absolute(it.created_at)],
-            ["Expires", absolute(it.expires_at)],
+            ["Expires", h("span", {}, absolute(it.expires_at), it.status === "open" || it.status === "partially_paid" ? h("span", { class: "muted countdown", "data-expires": it.expires_at }) : null)],
             ["Paid", it.paid_at ? absolute(it.paid_at) : null],
           ]))),
       h("section", { class: "section", "aria-labelledby": "idep-h" },
@@ -167,6 +167,8 @@ export async function intentDetail(c, id) {
       cmd ? h("details", {}, h("summary", {}, "Pay it with the Stellar CLI"), command(cmd)) : null);
   };
   render(it);
+  every(gen, 1000, tickCountdown);
+  tickCountdown();
 
   const refresh = debounce(async () => {
     try { const fresh = await load(); if (gen === state.gen) render(fresh); } catch { /* keep what is shown */ }
@@ -179,4 +181,15 @@ function stroops(amount) {
   if (/^\d+$/.test(amount)) return amount; // the API already answers in stroops
   const [whole, frac = ""] = amount.split(".");
   return `${whole}${frac.padEnd(7, "0")}`.replace(/^0+(?=\d)/, "");
+}
+
+// tickCountdown shows how long an open intent has left, so an operator sees at a glance
+// whether a payment is still on time.
+function tickCountdown() {
+  for (const el of document.querySelectorAll("[data-expires]")) {
+    const left = Math.round((new Date(el.dataset.expires) - Date.now()) / 1000);
+    if (left <= 0) { el.textContent = " (expired)"; continue; }
+    const m = Math.floor(left / 60), s = left % 60;
+    el.textContent = ` (${m} min ${String(s).padStart(2, "0")} s left)`;
+  }
 }
