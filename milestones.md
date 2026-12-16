@@ -42,8 +42,10 @@ Not done, next in order:
    added during the hackathon.
    M5 in progress: deposit page (address, copy, QR, balances, live deposits over SSE), operator view with a refund
    command per row, loading, empty and error states, a Stellar Wallets Kit send (server builds, wallet signs) and
-   one-click `TRAP` and look-alike USDC sends. Still to do: a send from a real wallet extension, the full QA
-   checklist (Lighthouse, keyboard, dark mode) and the three-minute stranger test.
+   one-click `TRAP` and look-alike USDC sends. QA checklist run on these screens on Dec 16 (`docs/ui-qa.md`):
+   Lighthouse 100 in all four categories on mobile and desktop (96 best practices on the missing-account page),
+   axe clean in light and dark, keyboard pass, 320 to 1440 px sweep with touch sizes. Still open for M10: a send
+   from a real wallet extension, a real phone, a screen reader, and the stranger tests.
    `deposit_ref` for refunds is `sha256(tx hash || event index as 4
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
