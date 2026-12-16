@@ -2,16 +2,31 @@
 // refund. It fails closed: anything it cannot decide is a hold, never a credit, and
 // every verdict carries the reasons for it.
 //
-// This is the M3 version: an allow list keyed on issuer and code. The Assay check lands
-// in M4 behind the same Decider interface.
+// The rules, in order:
+//
+//  1. No user id, a non-positive amount, or no time left: hold.
+//  2. An asset on the allow list (issuer and code): credit, unless the amount is over
+//     its ceiling (hold). Regulated issuers that keep a freeze or clawback power for
+//     compliance, such as Circle's USDC, are trusted only through this list.
+//  3. An asset whose code matches an allow-listed asset but whose issuer does not
+//     (a look-alike "USDC"): quarantine.
+//  4. Native XLM that is not on the allow list: hold (Assay does not scan XLM).
+//  5. Otherwise ask Assay. Error, timeout, degraded scan, stale or unknown state:
+//     hold. An issuer that can claw back or revoke, or severity high or critical:
+//     quarantine. Severity medium: hold for an operator. Clear or low: credit, unless
+//     over the default ceiling.
 package umbra
 
 import (
 	"context"
 	"fmt"
 	"math/big"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/umbra/assayclient"
 )
 
 // Kind is a verdict.
@@ -43,33 +58,140 @@ type Decider interface {
 	Decide(ctx context.Context, in Input) Verdict
 }
 
-// AllowList credits deposits of the listed assets to a known user and holds the rest.
-type AllowList struct {
-	assets map[asset.Asset]bool
+// Scanner is the Assay call Umbra makes; *assayclient.Client implements it.
+type Scanner interface {
+	Scan(ctx context.Context, code, issuer string) (assayclient.Report, error)
 }
 
-// NewAllowList returns a Decider that credits only these assets.
-func NewAllowList(assets ...asset.Asset) *AllowList {
-	m := make(map[asset.Asset]bool, len(assets))
-	for _, a := range assets {
-		m[a] = true
-	}
-	return &AllowList{assets: m}
+// Policy configures an Engine.
+type Policy struct {
+	// Allow lists the assets credited without asking Assay.
+	Allow []asset.Asset
+	// Ceiling caps a single credited deposit per asset, in stroops; larger ones are
+	// held. Assets not listed use DefaultCeiling. Nil means no cap.
+	Ceiling        map[asset.Asset]*big.Int
+	DefaultCeiling *big.Int
+	// CacheTTL is how long an Assay report is reused for the same asset. Errors are
+	// never cached. Zero means 60 s.
+	CacheTTL time.Duration
 }
+
+// Engine applies a Policy, asking Assay about assets the policy does not settle.
+type Engine struct {
+	policy Policy
+	allow  map[asset.Asset]bool
+	assay  Scanner
+	now    func() time.Time
+
+	mu    sync.Mutex
+	cache map[asset.Asset]cached
+}
+
+type cached struct {
+	report assayclient.Report
+	at     time.Time
+}
+
+// New returns an Engine. A nil scanner means Assay is not configured, so every asset
+// that is not on the allow list is held.
+func New(p Policy, assay Scanner) *Engine {
+	if p.CacheTTL <= 0 {
+		p.CacheTTL = time.Minute
+	}
+	allow := make(map[asset.Asset]bool, len(p.Allow))
+	for _, a := range p.Allow {
+		allow[a] = true
+	}
+	return &Engine{policy: p, allow: allow, assay: assay, now: time.Now, cache: map[asset.Asset]cached{}}
+}
+
+func hold(reasons ...string) Verdict       { return Verdict{Kind: Hold, Reasons: reasons} }
+func quarantine(reasons ...string) Verdict { return Verdict{Kind: Quarantine, Reasons: reasons} }
 
 // Decide implements Decider.
-func (l *AllowList) Decide(ctx context.Context, in Input) Verdict {
+func (e *Engine) Decide(ctx context.Context, in Input) Verdict {
 	if err := ctx.Err(); err != nil {
-		return Verdict{Kind: Hold, Reasons: []string{"no decision before the deadline: " + err.Error()}}
+		return hold("no decision before the deadline: " + err.Error())
 	}
 	if in.UserID == nil {
-		return Verdict{Kind: Hold, Reasons: []string{"sent to the contract address without a user id"}}
+		return hold("sent to the contract address without a user id")
 	}
 	if in.Amount == nil || in.Amount.Sign() <= 0 {
-		return Verdict{Kind: Hold, Reasons: []string{fmt.Sprintf("amount %v is not positive", in.Amount)}}
+		return hold(fmt.Sprintf("amount %v is not positive", in.Amount))
 	}
-	if !l.assets[in.Asset] {
-		return Verdict{Kind: Hold, Reasons: []string{in.Asset.String() + " is not on the allow list, and the Assay check is not built yet"}}
+	name := in.Asset.String()
+	if e.allow[in.Asset] {
+		return e.credit(in, name+" is on the allow list")
 	}
-	return Verdict{Kind: Credit, Reasons: []string{in.Asset.String() + " is on the allow list"}}
+	for _, a := range e.policy.Allow {
+		if !a.IsNative() && strings.EqualFold(a.Code, in.Asset.Code) {
+			return quarantine(fmt.Sprintf("look-alike: %s is issued by %s, but the %s Manivard accepts is issued by %s",
+				in.Asset.Code, in.Asset.Issuer, a.Code, a.Issuer))
+		}
+	}
+	if in.Asset.IsNative() {
+		return hold("native XLM is not on the allow list")
+	}
+	if e.assay == nil {
+		return hold(name + " is not on the allow list and no Assay server is configured")
+	}
+
+	r, err := e.scan(ctx, in.Asset)
+	if err != nil {
+		return hold("Assay could not check " + name + ": " + err.Error())
+	}
+	return e.judge(in, name, r)
+}
+
+func (e *Engine) judge(in Input, name string, r assayclient.Report) Verdict {
+	reasons := []string{fmt.Sprintf("Assay severity %s for %s (scanned %s)", r.Severity, name, r.ScannedAt.UTC().Format(time.RFC3339))}
+	for _, f := range r.Findings {
+		if f.Severity != assayclient.Clear && f.Reasoning != "" {
+			reasons = append(reasons, fmt.Sprintf("Assay %s: %s", f.Check, f.Reasoning))
+		}
+	}
+	switch {
+	case r.Stale || r.State != "valid":
+		return hold(append(reasons, fmt.Sprintf("Assay report is not current (state %q, stale %v %s)", r.State, r.Stale, r.StaleReason))...)
+	case r.Has(assayclient.MechanicAuthClawbackEnabled):
+		return quarantine(append([]string{"issuer can claw back " + name + " after it is credited"}, reasons...)...)
+	case r.Has(assayclient.MechanicAuthRevocable):
+		return quarantine(append([]string{"issuer can freeze " + name + " after it is credited"}, reasons...)...)
+	case r.Severity == assayclient.High || r.Severity == assayclient.Critical:
+		return quarantine(reasons...)
+	case r.Severity == assayclient.Medium:
+		return hold(append(reasons, "severity medium needs an operator")...)
+	case r.Severity == assayclient.Clear || r.Severity == assayclient.Low:
+		return e.credit(in, reasons...)
+	default:
+		return hold(append(reasons, fmt.Sprintf("severity %q is not one Umbra credits", r.Severity))...)
+	}
+}
+
+func (e *Engine) credit(in Input, reasons ...string) Verdict {
+	limit, ok := e.policy.Ceiling[in.Asset]
+	if !ok {
+		limit = e.policy.DefaultCeiling
+	}
+	if limit != nil && in.Amount.Cmp(limit) > 0 {
+		return hold(append(reasons, fmt.Sprintf("amount %s is over the %s ceiling of %s", in.Amount, in.Asset, limit))...)
+	}
+	return Verdict{Kind: Credit, Reasons: reasons}
+}
+
+func (e *Engine) scan(ctx context.Context, a asset.Asset) (assayclient.Report, error) {
+	e.mu.Lock()
+	c, ok := e.cache[a]
+	e.mu.Unlock()
+	if ok && e.now().Sub(c.at) < e.policy.CacheTTL {
+		return c.report, nil
+	}
+	r, err := e.assay.Scan(ctx, a.Code, a.Issuer)
+	if err != nil {
+		return r, err
+	}
+	e.mu.Lock()
+	e.cache[a] = cached{report: r, at: e.now()}
+	e.mu.Unlock()
+	return r, nil
 }

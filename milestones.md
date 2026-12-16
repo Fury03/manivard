@@ -146,7 +146,7 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
 
 **Done when**
 - [ ] Testnet USDC deposit → `credit`; trap asset and fake USDC → `quarantine`, each with its reason stored
-- [ ] Assay stopped → new deposits go to `hold`, never `credit` (test)
+- [x] Assay stopped → new deposits go to `hold`, never `credit` (test: `TestWatcherHoldsWhenAssayIsDown`, `TestFailsClosed`)
 - [ ] Both tx hashes in the README
 
 ### Checkpoint, Dec 21 21:00: is the demo path real?

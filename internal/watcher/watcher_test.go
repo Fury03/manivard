@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
+	"strings"
 	"testing"
 
 	"github.com/stellar/go-stellar-sdk/xdr"
@@ -16,6 +17,7 @@ import (
 	"github.com/Fury03/manivard/internal/ledger/ledgertest"
 	"github.com/Fury03/manivard/internal/rpc"
 	"github.com/Fury03/manivard/internal/umbra"
+	"github.com/Fury03/manivard/internal/umbra/assayclient"
 )
 
 // chain is a fake event source over a fixed list of events in stream order.
@@ -123,7 +125,7 @@ func newWatcher(src Source, st ledger.Store) *Watcher {
 		Source: src,
 		Store:  st,
 		Parser: Parser{Contract: demoContract, Passphrase: testnet},
-		Umbra:  umbra.NewAllowList(xlm, usdc),
+		Umbra:  umbra.New(umbra.Policy{Allow: []asset.Asset{xlm, usdc}}, nil),
 		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Start:  900,
 	}
@@ -314,4 +316,34 @@ type scanned struct{ next ledger.Cursor }
 func (s *scanned) Name() string { return "scanned" }
 func (s *scanned) Fetch(context.Context, ledger.Cursor) (Page, error) {
 	return Page{Next: s.next, CaughtUp: true}, nil
+}
+
+// With Assay stopped, a deposit of an asset that needs Assay's check is held, never
+// credited, and the reason says why.
+func TestWatcherHoldsWhenAssayIsDown(t *testing.T) {
+	for name, open := range ledgertest.Stores(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open(t)
+			gold := asset.Asset{Code: "GOLD", Issuer: sender}
+			w := newWatcher(&chain{events: []rpc.Event{
+				transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), gold, demoContract, 1, 5),
+				transfer(t, 1000, 1, fmt.Sprintf("%064x", 1), usdc, demoContract, 1, 7),
+			}, limit: 5}, st)
+			w.Umbra = umbra.New(umbra.Policy{Allow: []asset.Asset{usdc}}, assayclient.New("http://127.0.0.1:1", nil))
+			drain(t, w)
+			ds, err := st.Deposits(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(ds) != 2 || ds[0].Verdict != umbra.Hold || !strings.Contains(ds[0].Reasons[0], "Assay could not check") {
+				t.Fatalf("GOLD deposit: %+v", ds)
+			}
+			if ds[1].Verdict != umbra.Credit {
+				t.Fatalf("allow-listed USDC should still credit with Assay down: %+v", ds[1])
+			}
+			if b, _ := st.Balance(context.Background(), 1, gold.String()); b.Sign() != 0 {
+				t.Fatalf("GOLD balance %s, want 0", b)
+			}
+		})
+	}
 }

@@ -9,8 +9,10 @@
 //	MANIVARD_NETWORK_PASSPHRASE  (default the testnet passphrase)
 //	MANIVARD_START_LEDGER        ledger to start at when there is no stored cursor
 //	                             (default the latest ledger: no backfill)
-//	MANIVARD_ALLOW               comma-separated SEP-11 assets Umbra credits
-//	                             (default native and Circle's testnet USDC)
+//	MANIVARD_ALLOW               comma-separated SEP-11 assets Umbra credits without
+//	                             asking Assay (default native and Circle's testnet USDC)
+//	MANIVARD_ASSAY_URL           base URL of an `assay serve` instance; without it every
+//	                             asset not on the allow list is held
 package main
 
 import (
@@ -28,6 +30,7 @@ import (
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/rpc"
 	"github.com/Fury03/manivard/internal/umbra"
+	"github.com/Fury03/manivard/internal/umbra/assayclient"
 	"github.com/Fury03/manivard/internal/watcher"
 )
 
@@ -46,6 +49,7 @@ type config struct {
 	Passphrase  string
 	StartLedger uint32 // 0: the latest ledger
 	Allow       []asset.Asset
+	AssayURL    string
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -54,6 +58,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		Contract:    getenv("MANIVARD_CONTRACT"),
 		RPCURL:      orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
 		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
+		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
@@ -119,11 +124,24 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	var scanner umbra.Scanner
+	if cfg.AssayURL != "" {
+		ac := assayclient.New(cfg.AssayURL, nil)
+		if m, err := ac.Meta(ctx); err != nil {
+			// Not fatal: Umbra holds every deposit Assay cannot answer for.
+			log.Error("assay not usable, deposits that need it will be held", "url", cfg.AssayURL, "err", err)
+		} else {
+			log.Info("assay", "url", cfg.AssayURL, "schema_version", m.SchemaVersion)
+		}
+		scanner = ac
+	} else {
+		log.Warn("MANIVARD_ASSAY_URL not set: assets not on the allow list will be held")
+	}
 	w := &watcher.Watcher{
 		Source: watcher.NewFallback(q, g, log),
 		Store:  store,
 		Parser: watcher.Parser{Contract: cfg.Contract, Passphrase: cfg.Passphrase},
-		Umbra:  umbra.NewAllowList(cfg.Allow...),
+		Umbra:  umbra.New(umbra.Policy{Allow: cfg.Allow}, scanner),
 		Log:    log,
 		Start:  start,
 	}
