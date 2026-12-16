@@ -36,6 +36,10 @@ type Server struct {
 	// Allow is the asset allow list Umbra credits, shown in the UI.
 	Allow []asset.Asset
 	Hub   *Hub
+	// Pay builds and relays wallet deposits; nil turns the wallet send off.
+	Pay Payer
+	// Demo sends assets Umbra should refuse, on request; nil turns it off.
+	Demo Demoer
 	// Static is the web UI, served at /.
 	Static fs.FS
 	Log    *slog.Logger
@@ -50,6 +54,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/deposits", s.deposits)
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
+	if s.Pay != nil {
+		mux.HandleFunc("POST /api/pay/build", s.payBuild)
+		mux.HandleFunc("POST /api/pay/submit", s.paySubmit)
+	}
+	if s.Demo != nil {
+		mux.HandleFunc("POST /api/demo/send", s.demoSend)
+	}
 	if s.Static != nil {
 		files := http.FileServerFS(s.Static)
 		mux.Handle("GET /static/", files)
@@ -157,11 +168,21 @@ type configResponse struct {
 	ContractURL string  `json:"contract_url"`
 	Network     string  `json:"network"`
 	Allow       []Asset `json:"allow"`
+	Passphrase  string  `json:"network_passphrase"`
+	// Wallet says whether /api/pay is on, so the page can offer a wallet send.
+	Wallet bool `json:"wallet"`
+	// Demo lists the assets /api/demo/send can send; empty when it is off.
+	Demo []demoAsset `json:"demo"`
+}
+
+type demoAsset struct {
+	Asset
+	Display string `json:"display"` // amount per send, in units
 }
 
 func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 	c := configResponse{
-		Contract: s.Contract, Network: s.Network,
+		Contract: s.Contract, Network: s.Network, Passphrase: s.Passphrase, Wallet: s.Pay != nil,
 		ContractURL: "https://stellar.expert/explorer/" + s.Network + "/contract/" + s.Contract,
 	}
 	for _, a := range s.Allow {
@@ -170,6 +191,15 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 			x.SAC = sac
 		}
 		c.Allow = append(c.Allow, x)
+	}
+	c.Demo = []demoAsset{}
+	if s.Demo != nil {
+		for _, a := range s.Demo.Assets() {
+			c.Demo = append(c.Demo, demoAsset{
+				Asset:   Asset{ID: a.Code + ":" + a.Issuer, Code: a.Code, Issuer: a.Issuer, SAC: a.SAC},
+				Display: Units(big.NewInt(a.Amount)),
+			})
+		}
 	}
 	writeJSON(w, http.StatusOK, c)
 }
