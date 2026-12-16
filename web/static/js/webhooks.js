@@ -7,7 +7,7 @@ import {
 const eventTypes = [
   "deposit.detected", "deposit.attributed", "deposit.verified", "deposit.held", "deposit.quarantined",
   "deposit.credited", "deposit.refunded", "deposit.reconciliation_required",
-  "payment_intent.paid", "payment_intent.expired", "webhook.delivery_failed",
+  "payment_intent.paid", "payment_intent.expired", "treasury.swept", "webhook.delivery_failed",
 ];
 
 export async function webhooksPage(c) {

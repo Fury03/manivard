@@ -255,6 +255,18 @@ func (m *Machine) Refunded(ctx context.Context, id int64, operator, refundTx str
 	return next, nil
 }
 
+// Swept records a sweep of the contract's balance of one asset to the treasury, run on
+// chain by the operator in transaction s.TxHash. It moves no deposit.
+func (m *Machine) Swept(ctx context.Context, s Sweep) (Entry, error) {
+	if s.Amount == nil || s.Amount.Sign() <= 0 {
+		return Entry{}, fmt.Errorf("%w: a sweep needs a positive amount", ErrIllegal)
+	}
+	if s.Asset == "" || s.TxHash == "" || s.Operator == "" {
+		return Entry{}, fmt.Errorf("%w: a sweep needs an asset, a transaction and an operator", ErrIllegal)
+	}
+	return m.Store.RecordSweep(ctx, s)
+}
+
 // RetryCredit is the reconciler's safe retry of a failed credit.
 func (m *Machine) RetryCredit(ctx context.Context, id int64) (Deposit, error) {
 	if _, err := m.Store.Apply(ctx, Change{DepositID: id, From: CreditFailed, To: CreditPending, Actor: Reconciler,

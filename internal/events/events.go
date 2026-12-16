@@ -38,7 +38,7 @@ var Types = []string{
 	lifecycle.EventDetected, lifecycle.EventAttributed, lifecycle.EventVerificationStarted,
 	lifecycle.EventVerified, lifecycle.EventHeld, lifecycle.EventQuarantined, lifecycle.EventCredited,
 	lifecycle.EventRefunded, lifecycle.EventReconciliationRequired, lifecycle.EventIntentPaid,
-	lifecycle.EventIntentExpired, EventDeliveryFailed,
+	lifecycle.EventIntentExpired, lifecycle.EventSwept, EventDeliveryFailed,
 }
 
 // Delivery statuses.

@@ -64,6 +64,8 @@ const (
 	AccountHeld         = "held"
 	AccountQuarantine   = "quarantine"
 	AccountUnattributed = "unattributed"
+	// AccountTreasury is what the deposit contract has swept to the treasury (debit-normal).
+	AccountTreasury = "treasury"
 )
 
 // CustomerAccount is the account that holds what Manivard owes a customer.
@@ -76,6 +78,8 @@ const (
 	KindQuarantine   = "quarantine"
 	KindUnattributed = "unattributed"
 	KindRefund       = "refund"
+	// KindSweep is the one kind that belongs to no deposit: it is unique per transaction and asset.
+	KindSweep = "sweep"
 )
 
 // Side is a line's side.
@@ -149,6 +153,7 @@ const (
 	EventReconciliationRequired = "deposit.reconciliation_required"
 	EventIntentPaid             = "payment_intent.paid"
 	EventIntentExpired          = "payment_intent.expired"
+	EventSwept                  = "treasury.swept"
 )
 
 // EventFor returns the event a transition into s writes, or "" for none.
@@ -210,6 +215,54 @@ func IntentEvent(typ string, in intents.Intent, depositID int64, at time.Time) E
 	}
 	b, _ := json.Marshal(data)
 	return Event{ID: NewEventID(), Type: typ, DepositID: depositID, IntentID: in.ID, Data: b, CreatedAt: at}
+}
+
+// Sweep is a sweep of the deposit contract's balance of one asset to the treasury, run on
+// chain by an operator with the admin key and reported to Manivard.
+type Sweep struct {
+	Asset    string
+	Amount   *big.Int
+	TxHash   string
+	Operator string
+}
+
+// SweepEntry is the journal entry for a sweep: the contract's holding moves to the treasury.
+func SweepEntry(s Sweep) Entry {
+	return Entry{
+		Kind: KindSweep, Asset: s.Asset, TxHash: s.TxHash,
+		Memo: "swept to the treasury by " + s.Operator + " in tx " + s.TxHash,
+		Lines: []Line{
+			{Account: AccountTreasury, Side: Debit, Amount: new(big.Int).Set(s.Amount)},
+			{Account: AccountCustody, Side: Credit, Amount: new(big.Int).Set(s.Amount)},
+		},
+	}
+}
+
+// CheckSweep says whether s may be recorded. Each argument is an account's net debit
+// balance (debits minus credits) for the asset: custody is positive while it holds funds,
+// and held, quarantine and unattributed are negative while they do. What those three hold
+// cannot leave the contract, because a refund or a review still needs it there.
+func CheckSweep(s Sweep, custody, held, quarantine, unattributed *big.Int) error {
+	if custody == nil {
+		custody = new(big.Int)
+	}
+	free := new(big.Int).Set(custody)
+	for _, a := range []*big.Int{held, quarantine, unattributed} {
+		if a != nil {
+			free.Add(free, a) // these are net debit balances: negative while they hold funds
+		}
+	}
+	if s.Amount.Cmp(free) > 0 {
+		return fmt.Errorf("%w: a sweep of %s %s is more than the %s the contract holds that is not held, quarantined or unattributed",
+			ErrConflict, s.Amount, s.Asset, free)
+	}
+	return nil
+}
+
+// SweepEvent is the outbox event a recorded sweep writes.
+func SweepEvent(s Sweep, at time.Time) Event {
+	b, _ := json.Marshal(map[string]any{"asset": s.Asset, "amount": s.Amount.String(), "tx_hash": s.TxHash, "operator": s.Operator})
+	return Event{ID: NewEventID(), Type: EventSwept, Data: b, CreatedAt: at}
 }
 
 // Reconciliation task types the lifecycle opens. The reconciler (M7) works through them.
@@ -305,4 +358,9 @@ type Store interface {
 	Intent(ctx context.Context, id string) (intents.Intent, error)
 	// ExpireIntents marks every unpaid intent past its deadline expired, with its event.
 	ExpireIntents(ctx context.Context, now time.Time) ([]intents.Intent, error)
+	// RecordSweep posts the journal entry and the treasury.swept event of a sweep in one
+	// transaction. It returns ErrConflict if the transaction was already recorded for the
+	// asset, or if the amount is more than the contract holds that is not held, quarantined
+	// or unattributed.
+	RecordSweep(ctx context.Context, s Sweep) (Entry, error)
 }

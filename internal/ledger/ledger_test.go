@@ -2,8 +2,10 @@ package ledger_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
+	"strconv"
 	"testing"
 	"time"
 
@@ -41,6 +43,7 @@ func TestStores(t *testing.T) {
 			t.Run("round trip", func(t *testing.T) { testRoundTrip(t, open(t)) })
 			t.Run("big amounts", func(t *testing.T) { testBigAmounts(t, open(t)) })
 			t.Run("users and balances", func(t *testing.T) { testUsers(t, open(t)) })
+			t.Run("sweeps", func(t *testing.T) { testSweeps(t, open(t)) })
 		})
 	}
 }
@@ -184,5 +187,80 @@ func testUsers(t *testing.T, s Store) {
 	}
 	if none, _ := s.Balances(ctx, "999"); len(none) != 0 {
 		t.Fatalf("balances of an unknown customer: %v", none)
+	}
+}
+
+func testSweeps(t *testing.T, s Store) {
+	ctx := context.Background()
+	u, err := s.NewUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := dep("aa", 0, 300, uint64(u), 100_000_000)
+	got, _, err := machine(s).Observe(ctx, d, cur(d))
+	if err != nil || got.State != lifecycle.Credited {
+		t.Fatalf("credit: %v %v", got.State, err)
+	}
+	sweep := func(tx string, n int64) error {
+		_, err := machine(s).Swept(ctx, lifecycle.Sweep{Asset: "native", Amount: big.NewInt(n), TxHash: tx, Operator: "ada"})
+		return err
+	}
+	if err := sweep("s1", 40_000_000); err != nil {
+		t.Fatalf("first sweep: %v", err)
+	}
+	if err := sweep("s1", 10_000_000); !errors.Is(err, lifecycle.ErrConflict) {
+		t.Errorf("the same sweep transaction twice: %v, want ErrConflict", err)
+	}
+	if err := sweep("s2", 70_000_000); !errors.Is(err, lifecycle.ErrConflict) {
+		t.Errorf("sweeping more than the contract holds: %v, want ErrConflict", err)
+	}
+	if err := sweep("s3", 60_000_000); err != nil {
+		t.Fatalf("sweeping the rest: %v", err)
+	}
+	if err := sweep("s4", 1); !errors.Is(err, lifecycle.ErrConflict) {
+		t.Errorf("sweeping from an empty contract: %v, want ErrConflict", err)
+	}
+	bal := map[string]*big.Int{}
+	all, err := s.AccountBalances(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range all {
+		bal[b.Account] = new(big.Int).Sub(b.Debits, b.Credits)
+	}
+	if bal[lifecycle.AccountTreasury].Int64() != 100_000_000 || bal[lifecycle.AccountCustody].Sign() != 0 {
+		t.Errorf("treasury %v custody %v, want 100000000 and 0", bal[lifecycle.AccountTreasury], bal[lifecycle.AccountCustody])
+	}
+	if c, _ := s.Balances(ctx, strconv.FormatInt(int64(u), 10)); c["native"] == nil || c["native"].Int64() != 100_000_000 {
+		t.Errorf("a sweep must not change what the customer is owed: %v", c)
+	}
+	entries, err := s.Entries(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sweeps int
+	for _, e := range entries {
+		if e.Kind == lifecycle.KindSweep {
+			sweeps++
+			if e.DepositID != 0 {
+				t.Errorf("a sweep belongs to no deposit, got %d", e.DepositID)
+			}
+		}
+	}
+	if sweeps != 2 {
+		t.Errorf("%d sweep entries, want 2", sweeps)
+	}
+	evs, err := s.Events(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var swept int
+	for _, e := range evs {
+		if e.Type == lifecycle.EventSwept {
+			swept++
+		}
+	}
+	if swept != 2 {
+		t.Errorf("%d treasury.swept events, want 2 (one per recorded sweep, none for refused ones)", swept)
 	}
 }

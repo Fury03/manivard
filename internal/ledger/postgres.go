@@ -34,6 +34,9 @@ var migration004 string
 //go:embed migrations/005_task_resolution.sql
 var migration005 string
 
+//go:embed migrations/006_treasury_sweeps.sql
+var migration006 string
+
 // migrations run in order, each once, recorded in schema_migrations.
 var migrations = []struct {
 	version int
@@ -45,6 +48,7 @@ var migrations = []struct {
 	{3, "003_financial_core", migration003},
 	{4, "004_webhooks", migration004},
 	{5, "005_task_resolution", migration005},
+	{6, "006_treasury_sweeps", migration006},
 }
 
 // Postgres is a Store in a Postgres database. Its cursor is kept under name, so one
@@ -711,7 +715,7 @@ func (p *Postgres) Balances(ctx context.Context, customerID string) (map[string]
 // Entries implements Store.
 func (p *Postgres) Entries(ctx context.Context, depositID int64) ([]lifecycle.Entry, error) {
 	rows, err := p.pool.Query(ctx, `
-		SELECT e.id, e.deposit_id, e.kind, e.asset, e.memo, e.tx_hash, coalesce(e.customer_id, ''), coalesce(e.intent_id, ''),
+		SELECT e.id, coalesce(e.deposit_id, 0), e.kind, e.asset, e.memo, e.tx_hash, coalesce(e.customer_id, ''), coalesce(e.intent_id, ''),
 		       coalesce(e.decision_id, 0), coalesce(e.policy_id, ''), coalesce(e.policy_version, 0), e.created_at,
 		       l.account, l.side, l.amount::text
 		FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
@@ -906,4 +910,70 @@ func (p *Postgres) CloseTask(ctx context.Context, id int64, resolution string, a
 		return fmt.Errorf("close task: %w", err)
 	}
 	return nil
+}
+
+// RecordSweep implements lifecycle.Store.
+func (p *Postgres) RecordSweep(ctx context.Context, s lifecycle.Sweep) (lifecycle.Entry, error) {
+	e := lifecycle.SweepEntry(s)
+	if err := e.Balanced(); err != nil {
+		return lifecycle.Entry{}, err
+	}
+	now := p.stamp()
+	err := p.inTx(ctx, func(tx pgx.Tx) error {
+		accounts := []string{lifecycle.AccountCustody, lifecycle.AccountTreasury, lifecycle.AccountHeld,
+			lifecycle.AccountQuarantine, lifecycle.AccountUnattributed}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO account_balances (account, asset) SELECT a, $2 FROM unnest($1::text[]) AS a ORDER BY a
+			ON CONFLICT DO NOTHING`, accounts, s.Asset); err != nil {
+			return fmt.Errorf("open balance rows: %w", err)
+		}
+		rows, err := tx.Query(ctx, `SELECT account, (debits - credits)::text FROM account_balances
+			WHERE asset = $2 AND account = ANY($1) ORDER BY account FOR UPDATE`, accounts, s.Asset)
+		if err != nil {
+			return fmt.Errorf("lock balance rows: %w", err)
+		}
+		net := map[string]*big.Int{}
+		for rows.Next() {
+			var a, n string
+			if err := rows.Scan(&a, &n); err != nil {
+				rows.Close()
+				return err
+			}
+			if net[a], err = parseInt(n); err != nil {
+				rows.Close()
+				return err
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := lifecycle.CheckSweep(s, net[lifecycle.AccountCustody], net[lifecycle.AccountHeld],
+			net[lifecycle.AccountQuarantine], net[lifecycle.AccountUnattributed]); err != nil {
+			return err
+		}
+		var id int64
+		err = tx.QueryRow(ctx, `
+			INSERT INTO journal_entries (deposit_id, kind, asset, memo, tx_hash, created_at)
+			VALUES (NULL, 'sweep', $1, $2, $3, $4) RETURNING id`, s.Asset, e.Memo, s.TxHash, now).Scan(&id)
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return fmt.Errorf("%w: sweep tx %s is already recorded for %s", lifecycle.ErrConflict, s.TxHash, s.Asset)
+		}
+		if err != nil {
+			return fmt.Errorf("post sweep entry: %w", err)
+		}
+		for _, l := range e.Lines {
+			if _, err := tx.Exec(ctx, `INSERT INTO journal_lines (entry_id, account, side, amount) VALUES ($1, $2, $3, $4::numeric)`,
+				id, l.Account, string(l.Side), l.Amount.String()); err != nil {
+				return fmt.Errorf("post sweep line: %w", err)
+			}
+		}
+		e.ID, e.CreatedAt = id, now
+		return insertEvent(ctx, tx, lifecycle.SweepEvent(s, now))
+	})
+	if err != nil {
+		return lifecycle.Entry{}, err
+	}
+	return e, nil
 }

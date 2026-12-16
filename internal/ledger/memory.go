@@ -510,3 +510,50 @@ func cloneIntent(in intents.Intent) intents.Intent {
 	}
 	return in
 }
+
+// RecordSweep implements lifecycle.Store.
+func (m *Memory) RecordSweep(ctx context.Context, s lifecycle.Sweep) (lifecycle.Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return lifecycle.Entry{}, err
+	}
+	e := lifecycle.SweepEntry(s)
+	if err := e.Balanced(); err != nil {
+		return lifecycle.Entry{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, x := range m.entries {
+		if x.Kind == lifecycle.KindSweep && x.TxHash == s.TxHash && x.Asset == s.Asset {
+			return lifecycle.Entry{}, fmt.Errorf("%w: sweep tx %s is already recorded for %s", lifecycle.ErrConflict, s.TxHash, s.Asset)
+		}
+	}
+	net := func(account string) *big.Int {
+		b := m.balances[[2]string{account, s.Asset}]
+		if b == nil {
+			return new(big.Int)
+		}
+		return new(big.Int).Sub(b.Debits, b.Credits)
+	}
+	if err := lifecycle.CheckSweep(s, net(lifecycle.AccountCustody), net(lifecycle.AccountHeld),
+		net(lifecycle.AccountQuarantine), net(lifecycle.AccountUnattributed)); err != nil {
+		return lifecycle.Entry{}, err
+	}
+	now := m.stamp()
+	e.ID, e.CreatedAt = int64(len(m.entries)+1), now
+	m.entries = append(m.entries, cloneEntry(e))
+	for _, l := range e.Lines {
+		k := [2]string{l.Account, e.Asset}
+		b := m.balances[k]
+		if b == nil {
+			b = &AccountBalance{Account: l.Account, Asset: e.Asset, Debits: new(big.Int), Credits: new(big.Int)}
+			m.balances[k] = b
+		}
+		if l.Side == lifecycle.Debit {
+			b.Debits.Add(b.Debits, l.Amount)
+		} else {
+			b.Credits.Add(b.Credits, l.Amount)
+		}
+	}
+	m.events = append(m.events, lifecycle.SweepEvent(s, now))
+	return e, nil
+}

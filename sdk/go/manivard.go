@@ -57,6 +57,7 @@ const (
 	EventDepositReconciliationRequired = "deposit.reconciliation_required"
 	EventPaymentIntentPaid             = "payment_intent.paid"
 	EventPaymentIntentExpired          = "payment_intent.expired"
+	EventTreasurySwept                 = "treasury.swept"
 	EventWebhookDeliveryFailed         = "webhook.delivery_failed"
 )
 
