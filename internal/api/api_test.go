@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/umbra"
 )
@@ -56,17 +58,35 @@ func getJSON(t *testing.T, url string, want int, out any) {
 	}
 }
 
-func record(t *testing.T, s *Server, tx string, user uint64, a string, amount int64, v umbra.Kind, reasons ...string) {
+// fixed is an Umbra that gives one verdict to everything.
+type fixed struct {
+	kind    umbra.Kind
+	reasons []string
+}
+
+func (f fixed) Decide(context.Context, umbra.Input) umbra.Decision {
+	return umbra.Decision{Verdict: umbra.Verdict{Kind: f.kind, Codes: []string{"test"}, Reasons: f.reasons, Source: umbra.SourcePolicy},
+		PolicyID: "test", PolicyVersion: 1}
+}
+
+var ledgerSeq uint32
+
+// record runs a deposit through the lifecycle, with Umbra answering v.
+func record(t *testing.T, s *Server, tx string, mux uint64, a string, amount int64, v umbra.Kind, reasons ...string) ledger.Deposit {
 	t.Helper()
+	ledgerSeq++
+	l := 6276964 + ledgerSeq
 	d := ledger.Deposit{
-		TxHash: tx, EventIndex: 0, EventID: "0026959355098271744-0000000000", Ledger: 6276964,
-		ClosedAt: time.Date(2026, 12, 16, 8, 7, 54, 0, time.UTC), Contract: contract, Asset: a,
-		From: "GAS5Z4L5DFDU5C5ZOK7C4GPX5JFVIIDNGPXLDCTH7TPJOWY7HZYUFOH3", UserID: &user,
-		Amount: big.NewInt(amount), Verdict: v, Reasons: reasons,
+		TxHash: tx, EventIndex: 0, EventID: fmt.Sprintf("%019d-%010d", int64(l)<<32, 0), Ledger: l,
+		ClosedAt: time.Now().UTC(), Contract: contract, Asset: a,
+		From: "GAS5Z4L5DFDU5C5ZOK7C4GPX5JFVIIDNGPXLDCTH7TPJOWY7HZYUFOH3", MuxID: &mux, Amount: big.NewInt(amount),
 	}
-	if _, err := s.Store.Record(context.Background(), d, ledger.Cursor{}); err != nil {
+	m := &lifecycle.Machine{Store: s.Store, Umbra: fixed{v, reasons}, Log: s.Log}
+	got, _, err := m.Observe(context.Background(), d, ledger.Cursor{Ledger: l, EventID: d.EventID})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return got
 }
 
 func TestUserFlow(t *testing.T) {
@@ -82,6 +102,9 @@ func TestUserFlow(t *testing.T) {
 		t.Fatalf("new user: %d %+v", resp.StatusCode, u)
 	}
 
+	if resp, err := http.Post(srv.URL+"/api/users", "application/json", nil); err != nil || resp.StatusCode != http.StatusCreated {
+		t.Fatalf("second user: %v", err)
+	}
 	record(t, s, strings.Repeat("a", 64), 10001, usdcID, 10_000_000, umbra.Credit, "on the allow list")
 	record(t, s, strings.Repeat("b", 64), 10001, "TRAP:GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K", 50_000_000,
 		umbra.Quarantine, "issuer can claw back")
@@ -107,7 +130,7 @@ func TestUserFlow(t *testing.T) {
 
 	var queue []Deposit
 	getJSON(t, srv.URL+"/api/deposits", http.StatusOK, &queue)
-	if len(queue) != 1 || queue[0].Verdict != "quarantine" {
+	if len(queue) != 1 || queue[0].Verdict != "quarantine" || queue[0].State != "quarantined" {
 		t.Fatalf("operator queue: %+v", queue)
 	}
 	getJSON(t, srv.URL+"/api/deposits?verdict=credit", http.StatusOK, &queue)
@@ -123,12 +146,18 @@ func TestUserFlow(t *testing.T) {
 		t.Fatalf("config: %+v", cfg)
 	}
 
-	// An id that was never opened but received a deposit shows that deposit, marked.
+	// An id that was never opened but received a deposit shows that deposit, marked; the
+	// deposit is unattributed, so nothing is credited and the operator queue has it.
 	record(t, s, strings.Repeat("d", 64), 3002, "native", 1, umbra.Credit, "native is on the allow list")
 	var stray userResponse
 	getJSON(t, srv.URL+"/api/users/3002", http.StatusOK, &stray)
-	if stray.Registered || len(stray.Deposits) != 1 || stray.Address == "" {
+	if stray.Registered || len(stray.Deposits) != 1 || stray.Address == "" || stray.Deposits[0].State != "unattributed" ||
+		len(stray.Balances) != 0 || stray.Deposits[0].ReasonCodes[0] != "unattributed" {
 		t.Fatalf("unregistered id with a deposit: %+v", stray)
+	}
+	getJSON(t, srv.URL+"/api/deposits", http.StatusOK, &queue)
+	if len(queue) != 2 || queue[0].State != "unattributed" {
+		t.Fatalf("operator queue with an unattributed deposit: %+v", queue)
 	}
 }
 
@@ -190,10 +219,11 @@ func TestEvents(t *testing.T) {
 		}
 	}
 	user := uint64(10001)
-	d := ledger.Deposit{TxHash: strings.Repeat("d", 64), UserID: &user, Asset: "native", Amount: big.NewInt(30_000_000),
-		Verdict: umbra.Credit, Reasons: []string{"allow list"}}
-	s.OnRecord()(d, false) // a replay: not announced
-	s.OnRecord()(d, true)
+	d := ledger.Deposit{TxHash: strings.Repeat("d", 64), MuxID: &user, Asset: "native", Amount: big.NewInt(30_000_000),
+		State: lifecycle.VerificationPending}
+	s.OnChange()(d) // a step on the way: not announced
+	d.State, d.Verdict, d.Reasons = lifecycle.Credited, umbra.Credit, []string{"allow list"}
+	s.OnChange()(d)
 	var event, data string
 	for data == "" {
 		line, err := r.ReadString('\n')
@@ -211,7 +241,7 @@ func TestEvents(t *testing.T) {
 	if err := json.Unmarshal([]byte(data), &got); err != nil {
 		t.Fatal(err)
 	}
-	if event != "deposit" || got.Display != "3" || *got.UserID != "10001" {
+	if event != "deposit" || got.Display != "3" || *got.UserID != "10001" || got.State != "credited" {
 		t.Fatalf("event %s %+v", event, got)
 	}
 }

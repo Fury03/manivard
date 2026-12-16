@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/ledger"
 )
 
@@ -46,10 +47,16 @@ func (h *Hub) publish(msg []byte) {
 	}
 }
 
-// OnRecord returns a watcher callback that announces each new deposit.
-func (s *Server) OnRecord() func(d ledger.Deposit, inserted bool) {
-	return func(d ledger.Deposit, inserted bool) {
-		if !inserted || s.Hub == nil {
+// OnChange returns a lifecycle callback that announces a deposit each time it comes to
+// rest: credited, held, quarantined, unattributed, refunded, a failed credit, or sent to
+// reconciliation. The steps in between are not announced.
+func (s *Server) OnChange() func(d ledger.Deposit) {
+	return func(d ledger.Deposit) {
+		switch d.State {
+		case lifecycle.Detected, lifecycle.Attributed, lifecycle.VerificationPending, lifecycle.Verified, lifecycle.CreditPending:
+			return
+		}
+		if s.Hub == nil {
 			return
 		}
 		b, err := json.Marshal(s.depositOf(d))

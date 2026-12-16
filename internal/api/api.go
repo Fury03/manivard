@@ -1,5 +1,6 @@
-// Package api serves the demo exchange: a JSON API over the ledger, a Server-Sent
-// Events stream of new deposits, QR codes for W... addresses, and the web UI.
+// Package api serves Manivard's HTTP API (/v1: payment intents and deposits), the demo
+// exchange's JSON API over the ledger, a Server-Sent Events stream of deposits, QR codes
+// for W... addresses, and the web UI.
 package api
 
 import (
@@ -21,9 +22,13 @@ import (
 
 	"github.com/Fury03/manivard/internal/address"
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/ledger"
-	"github.com/Fury03/manivard/internal/umbra"
 )
+
+// waiting are the states the operator's queue shows by default.
+var waiting = []lifecycle.State{lifecycle.Held, lifecycle.Quarantined, lifecycle.Unattributed,
+	lifecycle.CreditFailed, lifecycle.ReconciliationRequired}
 
 // Server serves one deposit contract.
 type Server struct {
@@ -54,6 +59,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/deposits", s.deposits)
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)
+	mux.HandleFunc("GET /v1/payment-intents/{id}", s.getIntent)
+	mux.HandleFunc("GET /v1/deposits/{id}", s.getDeposit)
 	if s.Pay != nil {
 		mux.HandleFunc("POST /api/pay/build", s.payBuild)
 		mux.HandleFunc("POST /api/pay/submit", s.paySubmit)
@@ -96,8 +104,10 @@ func assetOf(id string) Asset {
 	return Asset{ID: id, Code: a.Code, Issuer: a.Issuer}
 }
 
-// Deposit is a recorded deposit as the UI shows it.
+// Deposit is a recorded deposit as the API and UI show it.
 type Deposit struct {
+	ID         int64     `json:"id"`
+	State      string    `json:"state"`
 	TxHash     string    `json:"tx_hash"`
 	TxURL      string    `json:"tx_url"`
 	EventIndex uint32    `json:"event_index"`
@@ -107,11 +117,17 @@ type Deposit struct {
 	Asset      Asset     `json:"asset"`
 	AssetSAC   string    `json:"asset_contract"`
 	From       string    `json:"from"`
-	UserID     *string   `json:"user_id"` // a string: u64 does not fit a JS number
-	Amount     string    `json:"amount"`  // stroops
-	Display    string    `json:"display"` // amount in units, 7 decimals trimmed
-	Verdict    string    `json:"verdict"`
-	Reasons    []string  `json:"reasons"`
+	// UserID is the mux id of the W... address, as a string: a u64 does not fit a JS number.
+	UserID      *string  `json:"user_id"`
+	CustomerID  string   `json:"customer_id,omitempty"`
+	IntentID    string   `json:"intent_id,omitempty"`
+	IntentMatch string   `json:"intent_match,omitempty"`
+	Amount      string   `json:"amount"`  // stroops
+	Display     string   `json:"display"` // amount in units, 7 decimals trimmed
+	Verdict     string   `json:"verdict"` // the latest Umbra decision; empty if Umbra never saw it
+	ReasonCodes []string `json:"reason_codes"`
+	Reasons     []string `json:"reasons"`
+	Policy      string   `json:"policy,omitempty"` // "id vN" of the policy that decided
 }
 
 func (s *Server) txURL(hash string) string {
@@ -120,16 +136,24 @@ func (s *Server) txURL(hash string) string {
 
 func (s *Server) depositOf(d ledger.Deposit) Deposit {
 	out := Deposit{
-		TxHash: d.TxHash, TxURL: s.txURL(d.TxHash), EventIndex: d.EventIndex, DepositRef: DepositRef(d.TxHash, d.EventIndex),
-		Ledger: d.Ledger, ClosedAt: d.ClosedAt, Asset: assetOf(d.Asset), AssetSAC: d.AssetContract, From: d.From,
-		Amount: d.Amount.String(), Display: Units(d.Amount), Verdict: string(d.Verdict), Reasons: d.Reasons,
+		ID: d.ID, State: string(d.State), TxHash: d.TxHash, TxURL: s.txURL(d.TxHash), EventIndex: d.EventIndex,
+		DepositRef: DepositRef(d.TxHash, d.EventIndex), Ledger: d.Ledger, ClosedAt: d.ClosedAt, Asset: assetOf(d.Asset),
+		AssetSAC: d.AssetContract, From: d.From, CustomerID: d.CustomerID, IntentID: d.IntentID, IntentMatch: string(d.Match),
+		Amount: d.Amount.String(), Display: Units(d.Amount), Verdict: string(d.Verdict), ReasonCodes: d.ReasonCodes,
+		Reasons: d.Reasons,
 	}
-	if d.UserID != nil {
-		u := strconv.FormatUint(*d.UserID, 10)
+	if d.PolicyID != "" {
+		out.Policy = fmt.Sprintf("%s v%d", d.PolicyID, d.PolicyVersion)
+	}
+	if d.MuxID != nil {
+		u := strconv.FormatUint(*d.MuxID, 10)
 		out.UserID = &u
 	}
 	if out.Reasons == nil {
 		out.Reasons = []string{}
+	}
+	if out.ReasonCodes == nil {
+		out.ReasonCodes = []string{}
 	}
 	return out
 }
@@ -252,7 +276,7 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "derive address", err)
 		return
 	}
-	bal, err := s.Store.Balances(ctx, id)
+	bal, err := s.Store.Balances(ctx, strconv.FormatUint(id, 10))
 	if err != nil {
 		s.fail(w, r, "read balances", err)
 		return
@@ -268,7 +292,7 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortFunc(out.Balances, func(x, y balance) int { return strings.Compare(x.Asset.ID, y.Asset.ID) })
 	for _, d := range slices.Backward(all) {
-		if d.UserID != nil && *d.UserID == id {
+		if d.MuxID != nil && *d.MuxID == id {
 			out.Deposits = append(out.Deposits, s.depositOf(d))
 		}
 	}
@@ -279,16 +303,25 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// deposits lists deposits for the operator: ?verdict=hold,quarantine (default), newest first.
+// deposits lists deposits for the operator, newest first: ?state=held,quarantined
+// (lifecycle states) or ?verdict=hold,quarantine (Umbra's latest decision). With
+// neither, the deposits waiting for a person: held, quarantined, unattributed, failed
+// credits and those sent to reconciliation.
 func (s *Server) deposits(w http.ResponseWriter, r *http.Request) {
-	want := map[string]bool{}
-	for _, v := range strings.Split(r.URL.Query().Get("verdict"), ",") {
-		if v = strings.TrimSpace(v); v != "" {
-			want[v] = true
+	list := func(name string) map[string]bool {
+		want := map[string]bool{}
+		for _, v := range strings.Split(r.URL.Query().Get(name), ",") {
+			if v = strings.TrimSpace(v); v != "" {
+				want[v] = true
+			}
 		}
+		return want
 	}
-	if len(want) == 0 {
-		want[string(umbra.Hold)], want[string(umbra.Quarantine)] = true, true
+	states, verdicts := list("state"), list("verdict")
+	if len(states) == 0 && len(verdicts) == 0 {
+		for _, st := range waiting {
+			states[string(st)] = true
+		}
 	}
 	all, err := s.Store.Deposits(r.Context())
 	if err != nil {
@@ -297,7 +330,7 @@ func (s *Server) deposits(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []Deposit{}
 	for _, d := range slices.Backward(all) {
-		if want[string(d.Verdict)] {
+		if states[string(d.State)] || verdicts[string(d.Verdict)] {
 			out = append(out, s.depositOf(d))
 		}
 	}
