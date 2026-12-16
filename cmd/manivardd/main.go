@@ -12,8 +12,8 @@
 //	MANIVARD_START_LEDGER        ledger to start at when there is no stored cursor
 //	                             (default the latest ledger: no backfill)
 //	MANIVARD_POLICY              Umbra policy, as id/vN of a released policy in
-//	                             internal/umbra/policies (default manivard-testnet/v1 on
-//	                             testnet, manivard-public/v1 on mainnet)
+//	                             internal/umbra/policies (default manivard-testnet/v2 on
+//	                             testnet, manivard-public/v2 on mainnet)
 //	MANIVARD_ASSAY_URL           base URL of an `assay serve` instance; without it every
 //	                             asset not on the allow list is held
 //	MANIVARD_HORIZON_URL         Horizon to read issuer flags from (default SDF's Horizon
@@ -121,9 +121,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	name := getenv("MANIVARD_POLICY")
 	if name == "" {
-		name = "manivard-testnet/v1"
+		name = "manivard-testnet/v2"
 		if c.Network == "public" {
-			name = "manivard-public/v1"
+			name = "manivard-public/v2"
 		}
 	}
 	id, v, ok := strings.Cut(name, "/v")

@@ -25,7 +25,7 @@ func TestLoadConfig(t *testing.T) {
 	if c.RPCURL != testnetRPC || c.Passphrase != testnetPassphrase || c.StartLedger != 0 {
 		t.Errorf("defaults %+v", c)
 	}
-	if c.Policy.ID != "manivard-testnet" || c.Policy.Version != 1 || len(c.Policy.Allow) != 2 || !c.Policy.Allow[0].IsNative() ||
+	if c.Policy.ID != "manivard-testnet" || c.Policy.Version != 2 || len(c.Policy.Allow) != 2 || !c.Policy.Allow[0].IsNative() ||
 		c.Policy.Allow[1].String() != "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" {
 		t.Errorf("default policy %+v", c.Policy)
 	}
