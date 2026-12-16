@@ -62,6 +62,7 @@ cd contracts/deposit && cargo test && cargo clippy --all-targets -- -D warnings
 cd contracts/deposit && cargo +nightly fuzz run sweep_refund -- -max_total_time=600
 cd contracts/deposit && stellar contract build   # build the wasm (plain cargo build refuses)
 scripts/deploy-testnet.sh         # deploy, allow-list XLM and USDC, print the contract id
+scripts/trap-asset.sh             # issue the TRAP (clawback) and look-alike USDC assets, print their SACs
 go run ./cmd/waddr <C...> <id>    # a user's W... address
 DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher (env vars in README)
 MANIVARD_TEST_DATABASE_URL=postgres://... go test ./...   # also run ledger and watcher tests on Postgres

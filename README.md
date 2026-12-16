@@ -8,9 +8,11 @@ credit, hold, quarantine or refund it based on Assay's asset safety verdict.
 
 Status: early. Working on testnet: `W...` deposit addresses; a deposit contract whose `sweep` moves clean assets
 to a treasury and refuses the rest, and whose `refund` returns a deposit once; and `manivardd`, the watcher that
-records each deposit in Postgres and credits it once. Umbra is still a stub: it credits an allow list (XLM and
-Circle's testnet USDC) and holds everything else. Not built yet: Umbra's Assay check, quarantine, webhooks and the
-UI. The contract is not audited; see [docs/security.md](docs/security.md).
+records each deposit in Postgres and credits it once; and Umbra's rules, which credit allow-listed assets (XLM and
+Circle's testnet USDC), quarantine a look-alike `USDC` from another issuer, and hold anything they cannot decide.
+Does not work yet: Umbra's Assay check on testnet assets. The pinned `assay serve` (`4dd20d342fa6`) scans only
+mainnet assets, so on testnet every asset that needs it, such as the `TRAP` asset below, is held rather than
+quarantined. Not built yet: webhooks and the UI. The contract is not audited; see [docs/security.md](docs/security.md).
 
 ## On testnet
 
@@ -49,6 +51,18 @@ The RPC reports close times to the second, so each deposit was recorded within a
 The watcher polls every 2 s once caught up, so expect up to that plus the RPC's own delay. In the same run I
 restarted `manivardd` and then set its cursor back 100 ledgers by hand. It re-read the XLM deposit both times and
 recorded nothing new: one row, one credit.
+
+**Umbra (M4, in progress):** the same contract, `manivardd` with Umbra's rules, Dec 16:
+
+| Step | Tx | Verdict stored |
+|---|---|---|
+| `scripts/trap-asset.sh`: wrap the look-alike `USDC:GCENG645…WEHW` (our own issuer, no flags) in its SAC `CBHHNCXX…Q6G3` | [`b51caee6…`](https://stellar.expert/explorer/testnet/tx/b51caee696d0fee36b4cb7348a9b58ed37a3e07b9877cbb4c8279c025cdc624f) | |
+| 10 look-alike `USDC` to user 3003's `W...` address | [`6e180810…`](https://stellar.expert/explorer/testnet/tx/6e180810e7c1b44caa513e3a0ab5f37644d7485eb632336e9d1f8360205a620c) | `quarantine`: "look-alike: USDC is issued by GCENG645…WEHW, but the USDC Manivard accepts is issued by GBBD47IF…FLA5" |
+| 1 Circle testnet USDC to user 3005's `W...` address | [`05b1e7d7…`](https://stellar.expert/explorer/testnet/tx/05b1e7d740ad8112e60370c48f4e2250b45daddc7629248eace971428932f555) | `credit`: on the allow list |
+
+The `TRAP` issuer `GBG7MG3C…6K6K` has `auth_revocable` and `auth_clawback_enabled` set (Horizon
+`/accounts/GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K`, `flags`). A `TRAP` deposit is held today,
+not quarantined; see "How I use Assay".
 
 **M1 spike** (a minimal admin-and-balance contract): `CAFZ5R2R…RFNU`, XLM and USDC deposits to two `W...`
 addresses. Details and hashes in [docs/m1-spike.md](docs/m1-spike.md).
@@ -107,13 +121,19 @@ Both names describe what the parts do.
 ## How I use Assay and Plumbline
 
 I built both before this hackathon. Manivard depends on them and copies none of their code. Plumbline runs in CI,
-and the deposit contract calls Assay's on-chain registry. The daemon's HTTP check is not built yet.
+and the deposit contract calls Assay's on-chain registry. The daemon's HTTP check is built but cannot scan testnet
+assets yet (see below).
 
 **[Assay](https://github.com/use-assay/Assay)** answers one question about a Stellar asset: can its issuer take or
 freeze the tokens after you hold them? Umbra needs that answer for every deposit, and Manivard asks it twice:
 
-- **Before crediting (not built yet, M4):** the daemon calls a self-run `assay serve` over its HTTP API. An error or
-  an unknown asset means `hold`, never `credit`.
+- **Before crediting (built, not yet working on testnet):** `manivardd` calls a self-run `assay serve` over its HTTP
+  API (`internal/umbra/assayclient`, `MANIVARD_ASSAY_URL`). An issuer that can claw back or freeze, or severity high
+  or critical, means `quarantine`; an error, a degraded scan, a stale report or an unknown asset means `hold`, never
+  `credit`. The pinned build, `github.com/use-assay/assay@v0.0.0-20261202005312-4dd20d342fa6`, always scans against
+  mainnet: pointed at testnet Horizon it answers `502 upstream_unavailable` ("network declared Public Global Stellar
+  Network … but Horizon … serves Test SDF Network"). Umbra holds those deposits, as it should, but cannot quarantine
+  a testnet trap by Assay's verdict until Assay scans testnet.
 - **Before sweeping (built):** the deposit contract calls Assay's on-chain `get_safety(asset)` and refuses to move an
   asset with no attestation, a stale one, high severity, or an issuer that can freeze or claw back, even if the
   daemon got it wrong. Assets the admin allow-lists, such as Circle's USDC, whose issuer keeps a freeze power,
