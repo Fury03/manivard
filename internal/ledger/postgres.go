@@ -31,6 +31,9 @@ var migration003 string
 //go:embed migrations/004_webhooks.sql
 var migration004 string
 
+//go:embed migrations/005_task_resolution.sql
+var migration005 string
+
 // migrations run in order, each once, recorded in schema_migrations.
 var migrations = []struct {
 	version int
@@ -41,6 +44,7 @@ var migrations = []struct {
 	{2, "002_users", migration002},
 	{3, "003_financial_core", migration003},
 	{4, "004_webhooks", migration004},
+	{5, "005_task_resolution", migration005},
 }
 
 // Postgres is a Store in a Postgres database. Its cursor is kept under name, so one
@@ -833,7 +837,8 @@ func (p *Postgres) Events(ctx context.Context) ([]lifecycle.Event, error) {
 
 // Tasks implements Store.
 func (p *Postgres) Tasks(ctx context.Context) ([]lifecycle.Task, error) {
-	rows, err := p.pool.Query(ctx, `SELECT id, type, coalesce(deposit_id, 0), coalesce(intent_id, ''), detail, created_at
+	rows, err := p.pool.Query(ctx, `SELECT id, type, coalesce(deposit_id, 0), coalesce(intent_id, ''), detail, created_at,
+		status, coalesce(closed_at, 'epoch'::timestamptz), resolution
 		FROM reconciliation_tasks ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
@@ -842,10 +847,63 @@ func (p *Postgres) Tasks(ctx context.Context) ([]lifecycle.Task, error) {
 	var out []lifecycle.Task
 	for rows.Next() {
 		var t lifecycle.Task
-		if err := rows.Scan(&t.ID, &t.Type, &t.DepositID, &t.IntentID, &t.Detail, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Type, &t.DepositID, &t.IntentID, &t.Detail, &t.CreatedAt,
+			&t.Status, &t.ClosedAt, &t.Resolution); err != nil {
 			return nil, fmt.Errorf("scan task: %w", err)
+		}
+		if t.Status == lifecycle.TaskOpen {
+			t.ClosedAt = time.Time{}
 		}
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// OpenTask implements Store.
+func (p *Postgres) OpenTask(ctx context.Context, t lifecycle.Task) (lifecycle.Task, bool, error) {
+	var dep any
+	if t.DepositID != 0 {
+		dep = t.DepositID
+	}
+	var intent any
+	if t.IntentID != "" {
+		intent = t.IntentID
+	}
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return t, false, fmt.Errorf("open task: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	// One open task per type and deposit; the lock makes two reconcilers agree.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, t.Type+"/"+fmt.Sprint(t.DepositID)); err != nil {
+		return t, false, fmt.Errorf("open task: %w", err)
+	}
+	err = tx.QueryRow(ctx, `SELECT id, detail, created_at FROM reconciliation_tasks
+		WHERE type = $1 AND deposit_id IS NOT DISTINCT FROM $2::bigint AND status = 'open'`, t.Type, dep).
+		Scan(&t.ID, &t.Detail, &t.CreatedAt)
+	switch {
+	case err == nil:
+		t.Status = lifecycle.TaskOpen
+		return t, false, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return t, false, fmt.Errorf("open task: %w", err)
+	}
+	if err := tx.QueryRow(ctx, `INSERT INTO reconciliation_tasks (type, deposit_id, intent_id, detail, created_at)
+		VALUES ($1, $2, $3, $4, $5) RETURNING id`, t.Type, dep, intent, t.Detail, t.CreatedAt).Scan(&t.ID); err != nil {
+		return t, false, fmt.Errorf("open task: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return t, false, fmt.Errorf("open task: %w", err)
+	}
+	t.Status = lifecycle.TaskOpen
+	return t, true, nil
+}
+
+// CloseTask implements Store.
+func (p *Postgres) CloseTask(ctx context.Context, id int64, resolution string, at time.Time) error {
+	if _, err := p.pool.Exec(ctx, `UPDATE reconciliation_tasks SET status = 'closed', closed_at = $2, resolution = $3
+		WHERE id = $1 AND status = 'open'`, id, at, resolution); err != nil {
+		return fmt.Errorf("close task: %w", err)
+	}
+	return nil
 }

@@ -98,6 +98,11 @@ type Store interface {
 	Events(ctx context.Context) ([]lifecycle.Event, error)
 	// Tasks returns the reconciliation tasks, oldest first.
 	Tasks(ctx context.Context) ([]lifecycle.Task, error)
+	// OpenTask records t unless a task of the same type for the same deposit is already
+	// open; it returns the stored task and whether it was new. It is idempotent.
+	OpenTask(ctx context.Context, t lifecycle.Task) (lifecycle.Task, bool, error)
+	// CloseTask closes an open task with a resolution. Closing a closed task changes nothing.
+	CloseTask(ctx context.Context, id int64, resolution string, at time.Time) error
 }
 
 // Project sums journal entries into balances by account and asset: what the

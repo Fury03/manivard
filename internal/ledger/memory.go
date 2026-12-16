@@ -446,7 +446,40 @@ func (m *Memory) Events(ctx context.Context) ([]lifecycle.Event, error) {
 func (m *Memory) Tasks(ctx context.Context) ([]lifecycle.Task, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.Clone(m.tasks), ctx.Err()
+	out := slices.Clone(m.tasks)
+	for i := range out {
+		if out[i].Status == "" {
+			out[i].Status = lifecycle.TaskOpen
+		}
+	}
+	return out, ctx.Err()
+}
+
+// OpenTask implements Store.
+func (m *Memory) OpenTask(ctx context.Context, t lifecycle.Task) (lifecycle.Task, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, x := range m.tasks {
+		if x.Type == t.Type && x.DepositID == t.DepositID && (x.Status == "" || x.Status == lifecycle.TaskOpen) {
+			x.Status = lifecycle.TaskOpen
+			return x, false, ctx.Err()
+		}
+	}
+	t.ID, t.Status = int64(len(m.tasks)+1), lifecycle.TaskOpen
+	m.tasks = append(m.tasks, t)
+	return t, true, ctx.Err()
+}
+
+// CloseTask implements Store.
+func (m *Memory) CloseTask(ctx context.Context, id int64, resolution string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.tasks {
+		if m.tasks[i].ID == id && (m.tasks[i].Status == "" || m.tasks[i].Status == lifecycle.TaskOpen) {
+			m.tasks[i].Status, m.tasks[i].ClosedAt, m.tasks[i].Resolution = lifecycle.TaskClosed, at.UTC(), resolution
+		}
+	}
+	return ctx.Err()
 }
 
 func cloneDeposit(d Deposit) Deposit {

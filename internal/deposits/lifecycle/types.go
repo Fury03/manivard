@@ -215,6 +215,9 @@ func IntentEvent(typ string, in intents.Intent, depositID int64, at time.Time) E
 // Reconciliation task types the lifecycle opens. The reconciler (M7) works through them.
 const (
 	TaskLateIntentPayment = "late_intent_payment"
+	// The two the reconciler opens (internal/reconciliation).
+	TaskVerifiedNotCredited  = "verified_not_credited"
+	TaskCreditedNotDelivered = "credited_not_delivered"
 )
 
 // Task is a reconciliation task.
@@ -225,7 +228,17 @@ type Task struct {
 	IntentID  string
 	Detail    string
 	CreatedAt time.Time
+	// Status is TaskOpen or TaskClosed; Resolution says how a closed task was settled.
+	Status     string
+	ClosedAt   time.Time
+	Resolution string
 }
+
+// Task statuses.
+const (
+	TaskOpen   = "open"
+	TaskClosed = "closed"
+)
 
 // PayResult is what crediting a deposit did to its intent.
 type PayResult struct {
