@@ -145,6 +145,7 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
 (see "Demo exchange"), `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
+`MANIVARD_CHAIN_CHECK=off` (skip comparing the contract's on-chain balances with the journal; the hosted instance turns it off because its contract held funds before its database started following it),
 `MANIVARD_OPERATOR_TOKEN` (when set, recording a refund or a sweep needs `Authorization: Bearer <token>`; the demo
 scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has one set, so recording a refund or a sweep there needs it),
 `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),

@@ -79,6 +79,9 @@ type config struct {
 	HTTPAddr    string // "" serves no UI
 	Network     string // "testnet" or "public", for explorer links
 	DemoAssets  string // CODE=SECRET,...; testnet only
+	// ChainCheck is false when MANIVARD_CHAIN_CHECK=off: reconciliation then does not compare
+	// the contract's balances with the journal.
+	ChainCheck bool
 	// OperatorToken guards recording refunds and sweeps; empty leaves them open.
 	OperatorToken string
 	// WebhookAllowPrivate lets webhooks reach loopback and private addresses.
@@ -98,6 +101,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		HTTPAddr:      orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
 		DemoAssets:    getenv("MANIVARD_DEMO_ASSETS"),
 		OperatorToken: getenv("MANIVARD_OPERATOR_TOKEN"),
+		ChainCheck:    getenv("MANIVARD_CHAIN_CHECK") != "off",
 	}
 	switch v := getenv("MANIVARD_WEBHOOK_ALLOW_PRIVATE"); v {
 	case "", "0":
@@ -264,8 +268,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 	}
 	machine.OnChange = func(lifecycle.Deposit) { nudge() }
-	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log,
-		Chain: &chainread.Reader{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract}}
+	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log}
+	if cfg.ChainCheck {
+		reconciler.Chain = &chainread.Reader{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract}
+	}
 	w := &watcher.Watcher{
 		Source:    watcher.NewFallback(q, g, log),
 		Store:     store,
