@@ -1,0 +1,29 @@
+# Hosted testnet demo. DATABASE_URL comes from the attached Postgres; MANIVARD_DEMO_ASSETS (testnet issuer seeds)
+# is set with `fly secrets set`, never here.
+app = "manivard"
+primary_region = "iad"
+
+[build]
+
+[env]
+  MANIVARD_CONTRACT = "CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K"
+  MANIVARD_HTTP_ADDR = ":8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The watcher follows the chain all the time, so the machine must never be stopped for being idle.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+    method = "GET"
+    path = "/"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

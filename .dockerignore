@@ -1,0 +1,8 @@
+.git
+.env
+.env.*
+contracts/deposit/target
+contracts/deposit/fuzz/target
+contracts/deposit/fuzz/corpus
+contracts/deposit/fuzz/artifacts
+scripts/walletkit/node_modules
