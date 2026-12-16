@@ -1,0 +1,7 @@
+.env
+*.key
+target/
+node_modules/
+/bin/
+/manivardd
+coverage.out
