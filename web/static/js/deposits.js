@@ -1,0 +1,267 @@
+// Deposits: the list the operator works from, and one deposit's full record.
+import {
+  state, h, mount, api, short, richText, when, absolute, status, depositStates, deliveryStates, waitingStates, stateName,
+  command, errorBox, loading, assetCell, txLink, crumb, facts, liveLabel, onLive, every, debounce, rowNav,
+  explorer,
+} from "./lib.js";
+
+// depositTable is shared by the console, the top-up page and the intent page. Rows open the
+// deposit; on phones each row becomes a short block.
+export function depositTable(list, { showFor = false } = {}) {
+  const head = h("tr", {},
+    h("th", { scope: "col" }, "When"),
+    showFor ? h("th", { scope: "col" }, "For") : null,
+    h("th", { scope: "col" }, "Asset"),
+    h("th", { scope: "col", class: "num" }, "Amount"),
+    h("th", { scope: "col" }, "State"),
+    h("th", { scope: "col" }, "Why"),
+    h("th", { scope: "col" }, "Transaction"));
+  const body = h("tbody");
+  for (const d of list) body.append(depositRow(d, showFor));
+  const table = h("table", {}, h("thead", {}, head), body);
+  rowNav(table);
+  return h("div", { class: "table-wrap stack" }, table);
+}
+
+function depositRow(d, showFor) {
+  const reason = d.reasons && d.reasons.length ? d.reasons[0] : "";
+  return h("tr", { "data-href": `/ops/deposits/${d.id}`, "data-id": d.id },
+    h("td", { class: "nowrap muted", "data-label": "" }, when(d.closed_at)),
+    showFor ? h("td", { "data-label": "For" }, forCell(d)) : null,
+    h("td", { "data-label": "Asset" }, assetCell(d.asset)),
+    h("td", { class: "num" }, d.display),
+    h("td", { "data-label": "State" }, h("a", { href: `/ops/deposits/${d.id}`, class: "row-link" }, status(depositStates, d.state))),
+    h("td", { class: "why", "data-label": "" }, reason ? h("span", {}, richText(reason)) : null),
+    h("td", { "data-label": "Tx" }, txLink(d)));
+}
+
+function forCell(d) {
+  if (d.intent_id) {
+    return h("span", {}, d.customer_id || d.user_id,
+      h("a", { class: "sub", href: `/ops/intents/${d.intent_id}` }, short(d.intent_id, 8, 4)));
+  }
+  return d.user_id ? h("a", { href: `/u/${d.user_id}` }, `Account ${d.user_id}`) : h("span", { class: "muted" }, "No account");
+}
+
+// ---------- list ----------
+
+const filters = [
+  ["", "Needs a person"],
+  ["all", "All"],
+  ["credited", "Credited"],
+  ["quarantined", "Quarantined"],
+  ["held", "Held"],
+  ["unattributed", "Unattributed"],
+];
+
+function inFilter(d, f) {
+  if (f === "all") return true;
+  if (f === "") return waitingStates.includes(d.state);
+  return d.state === f;
+}
+
+export async function depositsList(c) {
+  const gen = c.gen;
+  c.setNav("deposits");
+  c.setTitle("Deposits");
+  const f = new URLSearchParams(location.search).get("state") || "";
+  const body = h("div");
+  mount(c.main,
+    h("header", { class: "page-head" }, h("h1", {}, "Deposits"), liveLabel(),
+      h("p", { class: "lede" }, "Every transfer to a Manivard W… address, newest first, with what Umbra decided and why.")),
+    body);
+
+  const stop = loading(body, "Loading deposits…");
+  let all;
+  const load = async () => (await api("/api/deposits?state=all")) || [];
+  try {
+    all = await load();
+  } catch (err) {
+    stop();
+    if (gen === state.gen) mount(body, errorBox(err, () => depositsList(c)));
+    return;
+  }
+  stop();
+  if (gen !== state.gen) return;
+
+  const announce = h("p", { class: "visually-hidden", "aria-live": "polite" });
+  const figures = h("div");
+  const filterBar = h("ul", { class: "filters", "aria-label": "Show" });
+  const list = h("div");
+
+  function render() {
+    const count = (fn) => all.filter(fn).length;
+    const waiting = count((d) => waitingStates.includes(d.state));
+    const figs = [
+      [waiting, "need a person", "", waiting > 0],
+      [count((d) => d.state === "credited"), "credited", "credited", false],
+      [count((d) => d.state === "quarantined"), "quarantined", "quarantined", false],
+      [count((d) => ["detected", "attributed", "verification_pending", "verified", "credit_pending"].includes(d.state)), "being checked", "all", false],
+    ];
+    mount(figures, h("div", { class: "figures" }, figs.map(([n, label, to, attn]) =>
+      h("a", { href: to ? `/ops?state=${to}` : "/ops", class: attn ? "attn" : "" },
+        h("span", { class: "n" }, n), h("span", { class: "l" }, label)))));
+    mount(filterBar, filters.map(([v, label]) => h("li", {},
+      h("a", { href: v ? `/ops?state=${v}` : "/ops", "aria-current": v === f ? "true" : null }, label))));
+
+    const rows = all.filter((d) => inFilter(d, f));
+    if (!all.length) {
+      mount(list, h("p", { class: "empty" }, h("strong", {}, "No deposits yet"),
+        "A deposit appears here a few seconds after its ledger closes. Open a ", h("a", { href: "/" }, "top-up account"),
+        " and send it testnet funds."));
+    } else if (!rows.length) {
+      mount(list, h("p", { class: "empty" }, h("strong", {}, f === "" ? "Nothing needs a person" : "No deposits in this view"),
+        f === "" ? "Held, quarantined, unattributed and failed deposits appear here. " : "",
+        h("a", { href: "/ops?state=all" }, "Show all deposits"), "."));
+    } else {
+      mount(list, depositTable(rows, { showFor: true }));
+    }
+  }
+  render();
+  mount(body, figures, filterBar, list, announce);
+
+  const refresh = debounce(async () => {
+    try { all = await load(); if (gen === state.gen) render(); } catch { /* the next event or reconnect reloads */ }
+  }, 300);
+  onLive(gen, (d) => {
+    announce.textContent = `Deposit ${d.display} ${d.asset.code}: ${(depositStates[d.state] || [d.state])[0]}.`;
+    refresh();
+  });
+}
+
+// ---------- detail ----------
+
+function refundPanel(d) {
+  if (d.state === "refunded") {
+    return h("section", { class: "section", "aria-labelledby": "refund-h" }, h("h2", { id: "refund-h" }, "Refund"),
+      h("p", { class: "notice" }, "This deposit was refunded to its sender."));
+  }
+  if (d.state !== "quarantined") return null;
+  const cmd = `stellar contract invoke --network testnet --source ADMIN_KEY --id ${state.config.contract} -- \\\n` +
+    `  refund --asset ${d.asset_contract} --to ${d.from} --amount ${d.amount} \\\n  --deposit_ref ${d.deposit_ref}`;
+  return h("section", { class: "section", "aria-labelledby": "refund-h" },
+    h("h2", { id: "refund-h" }, "Refund to the sender"),
+    h("p", { class: "notice" },
+      "A refund button here is not connected yet. Run this with the admin key; the contract refuses a second refund of the same deposit."),
+    command(cmd));
+}
+
+function decisionBlock(dec) {
+  const word = { credit: "Credit", hold: "Hold", quarantine: "Quarantine", refund: "Refund" }[dec.decision] || dec.decision;
+  const items = dec.evidence && dec.evidence.items;
+  return h("section", { class: "section", "aria-labelledby": "dec-h" },
+    h("div", { class: "head" }, h("h2", { id: "dec-h" }, "Umbra's decision")),
+    h("p", { class: "verdict-line" }, word),
+    h("ul", { class: "plain" }, (dec.reasons || []).map((r) => h("li", {}, richText(r)))),
+    h("div", { style: "height:var(--space-4)" }),
+    facts([
+      ["Policy", `${dec.policy_id} version ${dec.policy_version}`],
+      ["Policy hash", h("abbr", { class: "key", title: dec.policy_hash }, short(dec.policy_hash, 10, 6))],
+      ["Evidence from", dec.evidence_source.replaceAll("_", " ")],
+      ["Evidence hash", h("abbr", { class: "key", title: dec.evidence_hash }, short(dec.evidence_hash, 10, 6))],
+      ["Evidence fetched", absolute(dec.evidence_fetched_at)],
+      ["Decided", absolute(dec.evaluated_at)],
+    ]),
+    items && items.length ? h("details", {},
+      h("summary", {}, "Evidence as recorded"),
+      h("pre", {}, h("code", {}, JSON.stringify(dec.evidence, null, 2)))) : null);
+}
+
+function journalBlock(entries) {
+  if (!entries.length) return null;
+  return h("section", { class: "section", "aria-labelledby": "jr-h" },
+    h("h2", { id: "jr-h" }, "Journal"),
+    entries.map((e) => h("div", { class: "table-wrap", style: "margin-bottom:var(--space-3)" },
+      h("table", {},
+        h("caption", { class: "visually-hidden" }, e.memo),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Account"), h("th", { scope: "col" }, "Side"), h("th", { scope: "col", class: "num" }, "Amount"))),
+        h("tbody", {}, e.lines.map((l) => h("tr", {},
+          h("td", { class: "mono" }, l.account),
+          h("td", {}, l.side),
+          h("td", { class: "num" }, `${l.display} ${e.asset.code}`)))),
+        h("tfoot", {}, h("tr", {}, h("td", { colspan: 3, class: "muted" }, `${e.kind}: ${e.memo}`)))))));
+}
+
+function deliveriesBlock(list) {
+  if (!list || !list.length) return null;
+  return h("section", { class: "section", "aria-labelledby": "wh-h" },
+    h("div", { class: "head" }, h("h2", { id: "wh-h" }, "Webhook deliveries"), h("a", { href: "/ops/webhooks" }, "All webhooks")),
+    h("div", { class: "table-wrap stack" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Event"), h("th", { scope: "col" }, "State"),
+        h("th", { scope: "col", class: "num" }, "Attempts"), h("th", { scope: "col" }, "Last error"))),
+      h("tbody", {}, list.map((w) => h("tr", {},
+        h("td", { class: "mono" }, w.event_type),
+        h("td", { "data-label": "State" }, status(deliveryStates, w.status)),
+        h("td", { class: "num" }, w.attempts),
+        h("td", { class: "why", "data-label": "" }, w.last_error ? h("span", {}, w.last_error) : null)))))));
+}
+
+export async function depositDetail(c, id) {
+  const gen = c.gen;
+  c.setNav("deposits");
+  c.setTitle(`Deposit ${id}`);
+  const body = h("div");
+  mount(c.main, crumb("Deposits", "/ops"), body);
+
+  const load = () => api(`/v1/deposits/${id}`);
+  const stop = loading(body, "Loading the deposit…");
+  let data;
+  try {
+    data = await load();
+  } catch (err) {
+    stop();
+    if (gen !== state.gen) return;
+    if (err.status === 404) {
+      mount(body, h("p", { class: "empty" }, h("strong", {}, `There is no deposit ${id}`),
+        "Check the number, or open the ", h("a", { href: "/ops?state=all" }, "list of all deposits"), "."));
+    } else {
+      mount(body, errorBox(err, () => depositDetail(c, id)));
+    }
+    return;
+  }
+  stop();
+  if (gen !== state.gen) return;
+
+  const render = (data) => {
+    const d = data.deposit;
+    const latest = data.decisions && data.decisions.length ? data.decisions[data.decisions.length - 1] : null;
+    c.setTitle(`Deposit ${d.id}, ${d.display} ${d.asset.code}`);
+    mount(body,
+      h("header", { class: "page-head" },
+        h("h1", {}, `${d.display} ${d.asset.code}`),
+        status(depositStates, d.state), liveLabel()),
+      h("section", { class: "section", "aria-labelledby": "tx-h" },
+        h("h2", { id: "tx-h" }, "Transfer"),
+        facts([
+          ["Transaction", h("a", { href: d.tx_url, class: "mono", rel: "noopener", target: "_blank" }, short(d.tx_hash, 12, 8))],
+          ["Closed", absolute(d.closed_at)],
+          ["Ledger", String(d.ledger)],
+          ["From", h("a", { href: explorer("account", d.from), class: "mono", rel: "noopener", target: "_blank" }, short(d.from, 8, 6))],
+          ["Asset", assetCell(d.asset)],
+          ["Account", d.user_id ? h("a", { href: `/u/${d.user_id}` }, d.user_id) : "none: no one registered this address"],
+          ["Customer", d.customer_id],
+          ["Payment intent", d.intent_id ? h("span", {}, h("a", { href: `/ops/intents/${d.intent_id}`, class: "mono" }, short(d.intent_id, 8, 4)), d.intent_match ? ` (${d.intent_match.replaceAll("_", " ")})` : "") : null],
+        ])),
+      latest ? decisionBlock(latest) : h("section", { class: "section" }, h("h2", {}, "Umbra's decision"),
+        h("p", { class: "notice" }, "Umbra has not decided yet. It decides within a few seconds of the deposit being attributed.")),
+      refundPanel(d),
+      h("section", { class: "section", "aria-labelledby": "life-h" },
+        h("h2", { id: "life-h" }, "Lifecycle"),
+        h("ol", { class: "timeline" }, data.transitions.map((t) =>
+          h("li", {},
+            h("span", { class: "what" }, stateName(t.to)),
+            " ", h("span", { class: "by" }, `by ${t.actor}, `, when(t.at)),
+            t.reason ? h("span", { class: "note" }, richText(t.reason)) : null)))),
+      journalBlock(data.entries),
+      deliveriesBlock(data.webhooks));
+  };
+  render(data);
+
+  const refresh = debounce(async () => {
+    try { const fresh = await load(); if (gen === state.gen) { data = fresh; render(fresh); } } catch { /* keep what is shown */ }
+  }, 300);
+  onLive(gen, (e) => { if (String(e.id) === String(id)) refresh(); });
+  every(gen, 5000, () => {
+    if (data.webhooks && data.webhooks.some((w) => w.status === "pending")) refresh();
+  });
+}

@@ -3,31 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Manivard demo exchange</title>
-  <meta name="description" content="A demo exchange on Stellar testnet: each account gets its own W... deposit address, and Umbra decides what to credit.">
+  <title>Manivard</title>
+  <meta name="description" content="Deposit infrastructure for Stellar: a W... address for every customer and every payment, and Umbra decides what to credit.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Manivard demo exchange">
-  <meta property="og:description" content="A demo exchange on Stellar testnet: each account gets its own W... deposit address, and Umbra decides what to credit.">
+  <meta property="og:title" content="Manivard">
+  <meta property="og:description" content="Deposit infrastructure for Stellar: a W... address for every customer and every payment, and Umbra decides what to credit.">
   <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/tokens.css">
   <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/app.js" defer></script>
+  <script type="module" src="/static/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="bar">
-    <a class="wordmark" href="/">Manivard<span class="stop">.</span></a>
-    <span class="network" id="network"></span>
-    <nav aria-label="Main">
-      <a href="/" data-nav="account">Account</a>
-      <a href="/ops" data-nav="ops">Operator</a>
-    </nav>
-  </header>
-  <main id="main" tabindex="-1">
-    <noscript><p class="notice">This demo needs JavaScript to load accounts and live deposits.</p></noscript>
-  </main>
-  <footer class="foot" id="foot"></footer>
+  <div class="shell" id="shell">
+    <aside class="side" aria-label="Sidebar">
+      <a class="wordmark" href="/">Manivard<span class="stop">.</span></a>
+      <nav class="nav" id="nav" aria-label="Main"></nav>
+      <div class="side-foot" id="side-foot"></div>
+    </aside>
+    <div>
+      <header class="topbar">
+        <a class="wordmark" href="/">Manivard<span class="stop">.</span></a>
+        <span class="network" id="network"></span>
+      </header>
+      <main id="main" tabindex="-1">
+        <noscript><p class="notice">This app needs JavaScript to load deposits and live updates.</p></noscript>
+      </main>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
 </body>
 </html>
