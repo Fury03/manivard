@@ -1,0 +1,47 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestLoadConfig(t *testing.T) {
+	base := map[string]string{
+		"DATABASE_URL":      "postgres://x",
+		"MANIVARD_CONTRACT": "CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K",
+	}
+	env := func(extra map[string]string) func(string) string {
+		return func(k string) string {
+			if v, ok := extra[k]; ok {
+				return v
+			}
+			return base[k]
+		}
+	}
+	c, err := loadConfig(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.RPCURL != testnetRPC || c.Passphrase != testnetPassphrase || c.StartLedger != 0 {
+		t.Errorf("defaults %+v", c)
+	}
+	if len(c.Allow) != 2 || !c.Allow[0].IsNative() || c.Allow[1].String() != testnetUSDC {
+		t.Errorf("default allow list %v", c.Allow)
+	}
+
+	c, err = loadConfig(env(map[string]string{"MANIVARD_START_LEDGER": "123", "MANIVARD_ALLOW": "native"}))
+	if err != nil || c.StartLedger != 123 || len(c.Allow) != 1 {
+		t.Errorf("got %+v, %v", c, err)
+	}
+
+	for k, v := range map[string]string{
+		"DATABASE_URL":          "",
+		"MANIVARD_CONTRACT":     "",
+		"MANIVARD_START_LEDGER": "-1",
+		"MANIVARD_ALLOW":        "USDC", // a code without its issuer
+	} {
+		if _, err := loadConfig(env(map[string]string{k: v})); err == nil || !strings.Contains(err.Error(), k) && v != "" {
+			t.Errorf("%s=%q: err %v", k, v, err)
+		}
+	}
+}

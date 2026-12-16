@@ -1,8 +1,166 @@
-// Command manivardd is the Manivard deposit watcher daemon.
+// Command manivardd follows deposits to a Manivard deposit contract, asks Umbra for a
+// verdict on each, and records them in Postgres.
+//
+// Configuration is read from the environment:
+//
+//	DATABASE_URL                 Postgres URL (required)
+//	MANIVARD_CONTRACT            deposit contract id, C... (required)
+//	MANIVARD_RPC_URL             Stellar RPC (default https://soroban-testnet.stellar.org)
+//	MANIVARD_NETWORK_PASSPHRASE  (default the testnet passphrase)
+//	MANIVARD_START_LEDGER        ledger to start at when there is no stored cursor
+//	                             (default the latest ledger: no backfill)
+//	MANIVARD_ALLOW               comma-separated SEP-11 assets Umbra credits
+//	                             (default native and Circle's testnet USDC)
 package main
 
-import "log/slog"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/ledger"
+	"github.com/Fury03/manivard/internal/rpc"
+	"github.com/Fury03/manivard/internal/umbra"
+	"github.com/Fury03/manivard/internal/watcher"
+)
+
+const (
+	testnetPassphrase = "Test SDF Network ; September 2015"
+	testnetRPC        = "https://soroban-testnet.stellar.org"
+	// Circle's testnet USDC issuer (https://developers.circle.com/stablecoins/usdc-contract-addresses).
+	testnetUSDC = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+	pageLimit   = 200
+)
+
+type config struct {
+	DatabaseURL string
+	Contract    string
+	RPCURL      string
+	Passphrase  string
+	StartLedger uint32 // 0: the latest ledger
+	Allow       []asset.Asset
+}
+
+func loadConfig(getenv func(string) string) (config, error) {
+	c := config{
+		DatabaseURL: getenv("DATABASE_URL"),
+		Contract:    getenv("MANIVARD_CONTRACT"),
+		RPCURL:      orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
+		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
+	}
+	if c.DatabaseURL == "" {
+		return c, errors.New("DATABASE_URL is not set")
+	}
+	if c.Contract == "" {
+		return c, errors.New("MANIVARD_CONTRACT is not set")
+	}
+	if s := getenv("MANIVARD_START_LEDGER"); s != "" {
+		n, err := strconv.ParseUint(s, 10, 32)
+		if err != nil {
+			return c, fmt.Errorf("MANIVARD_START_LEDGER: %w", err)
+		}
+		c.StartLedger = uint32(n)
+	}
+	for _, s := range strings.Split(orDefault(getenv("MANIVARD_ALLOW"), "native,"+testnetUSDC), ",") {
+		a, err := asset.Parse(strings.TrimSpace(s))
+		if err != nil {
+			return c, fmt.Errorf("MANIVARD_ALLOW: %w", err)
+		}
+		c.Allow = append(c.Allow, a)
+	}
+	return c, nil
+}
+
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
 
 func main() {
-	slog.Info("manivardd: not implemented yet")
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, log); err != nil {
+		log.Error("manivardd stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, log *slog.Logger) error {
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
+	client := rpc.New(cfg.RPCURL, nil)
+	q, err := watcher.NewQueryEvents(client, cfg.Contract, pageLimit)
+	if err != nil {
+		return err
+	}
+	g, err := watcher.NewGetEvents(client, cfg.Contract, pageLimit)
+	if err != nil {
+		return err
+	}
+	store, err := ledger.OpenPostgres(ctx, cfg.DatabaseURL, cfg.Contract)
+	if err != nil {
+		return fmt.Errorf("ledger: %w", err)
+	}
+	defer store.Close()
+
+	start, err := startLedger(ctx, client, store, cfg.StartLedger, log)
+	if err != nil {
+		return err
+	}
+	w := &watcher.Watcher{
+		Source: watcher.NewFallback(q, g, log),
+		Store:  store,
+		Parser: watcher.Parser{Contract: cfg.Contract, Passphrase: cfg.Passphrase},
+		Umbra:  umbra.NewAllowList(cfg.Allow...),
+		Log:    log,
+		Start:  start,
+	}
+	log.Info("manivardd watching", "contract", cfg.Contract, "rpc", cfg.RPCURL, "allow", cfg.Allow)
+	return w.Run(ctx)
+}
+
+// startLedger checks the stored cursor against the RPC's retention window and picks
+// where to begin when there is no cursor. An RPC keeps events for a limited window
+// (120,960 ledgers, about 7 days, on the public testnet RPC). If the watcher was down
+// longer than that, deposits in the gap cannot be read from this RPC: say so loudly.
+func startLedger(ctx context.Context, c *rpc.Client, st ledger.Store, want uint32, log *slog.Logger) (uint32, error) {
+	oldest, latest, retention, err := c.Health(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("rpc health: %w", err)
+	}
+	log.Info("rpc", "oldest_ledger", oldest, "latest_ledger", latest, "retention_ledgers", retention)
+	cur, ok, err := st.Cursor(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if ok {
+		if cur.Ledger < oldest {
+			log.Error("cursor is older than the RPC keeps events: deposits in ledgers before the oldest kept "+
+				"were not read and need reconciling from another source",
+				"cursor_ledger", cur.Ledger, "oldest_ledger", oldest)
+		}
+		return 0, nil // the cursor wins
+	}
+	switch {
+	case want == 0:
+		return latest, nil
+	case want < oldest:
+		log.Warn("start ledger is older than the RPC keeps events, starting at the oldest kept",
+			"start_ledger", want, "oldest_ledger", oldest)
+		return oldest, nil
+	default:
+		return want, nil
+	}
 }

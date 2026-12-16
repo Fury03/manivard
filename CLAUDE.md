@@ -63,6 +63,8 @@ cd contracts/deposit && cargo +nightly fuzz run sweep_refund -- -max_total_time=
 cd contracts/deposit && stellar contract build   # build the wasm (plain cargo build refuses)
 scripts/deploy-testnet.sh         # deploy, allow-list XLM and USDC, print the contract id
 go run ./cmd/waddr <C...> <id>    # a user's W... address
+DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher (env vars in README)
+MANIVARD_TEST_DATABASE_URL=postgres://... go test ./...   # also run ledger and watcher tests on Postgres
 # Not built yet: docker compose up (M7), scripts/seed-demo.sh (M7)
 ```
 
