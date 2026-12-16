@@ -215,3 +215,71 @@ func (c *Client) Health(ctx context.Context) (oldest, latest, retention uint32, 
 	err = c.call(ctx, "getHealth", map[string]any{}, &out)
 	return out.OldestLedger, out.LatestLedger, out.LedgerRetentionWindow, err
 }
+
+// LedgerEntry is one entry getLedgerEntries returns, with base64 XDR.
+type LedgerEntry struct {
+	Key                string `json:"key"`
+	XDR                string `json:"xdr"`
+	LastModifiedLedger uint32 `json:"lastModifiedLedgerSeq"`
+}
+
+// GetLedgerEntries calls getLedgerEntries for base64 XDR ledger keys. Keys with no entry
+// are left out of the result.
+func (c *Client) GetLedgerEntries(ctx context.Context, keys []string) ([]LedgerEntry, error) {
+	var out struct {
+		Entries []LedgerEntry `json:"entries"`
+	}
+	err := c.call(ctx, "getLedgerEntries", map[string]any{"keys": keys}, &out)
+	return out.Entries, err
+}
+
+// SimulateResult is what simulateTransaction returns for one host function call.
+type SimulateResult struct {
+	Error           string `json:"error"`
+	TransactionData string `json:"transactionData"`
+	MinResourceFee  string `json:"minResourceFee"`
+	Results         []struct {
+		Auth []string `json:"auth"`
+		XDR  string   `json:"xdr"`
+	} `json:"results"`
+	LatestLedger uint32 `json:"latestLedger"`
+}
+
+// SimulateTransaction calls simulateTransaction with a base64 transaction envelope.
+func (c *Client) SimulateTransaction(ctx context.Context, envelope string) (SimulateResult, error) {
+	var out SimulateResult
+	err := c.call(ctx, "simulateTransaction", map[string]any{"transaction": envelope}, &out)
+	return out, err
+}
+
+// SendResult is what sendTransaction returns. Status is PENDING, DUPLICATE, TRY_AGAIN_LATER
+// or ERROR; only PENDING and DUPLICATE mean the network took the transaction.
+type SendResult struct {
+	Status         string `json:"status"`
+	Hash           string `json:"hash"`
+	ErrorResultXDR string `json:"errorResultXdr"`
+	LatestLedger   uint32 `json:"latestLedger"`
+}
+
+// SendTransaction calls sendTransaction with a signed base64 transaction envelope.
+func (c *Client) SendTransaction(ctx context.Context, envelope string) (SendResult, error) {
+	var out SendResult
+	err := c.call(ctx, "sendTransaction", map[string]any{"transaction": envelope}, &out)
+	return out, err
+}
+
+// TxResult is what getTransaction returns. Status is SUCCESS, FAILED or NOT_FOUND.
+type TxResult struct {
+	Status           string `json:"status"`
+	Ledger           uint32 `json:"ledger"`
+	ResultXDR        string `json:"resultXdr"`
+	LatestLedger     uint32 `json:"latestLedger"`
+	ApplicationOrder int    `json:"applicationOrder"`
+}
+
+// GetTransaction calls getTransaction for a hex transaction hash.
+func (c *Client) GetTransaction(ctx context.Context, hash string) (TxResult, error) {
+	var out TxResult
+	err := c.call(ctx, "getTransaction", map[string]any{"hash": hash}, &out)
+	return out, err
+}
