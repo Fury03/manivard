@@ -31,6 +31,8 @@ type Server struct {
 	Contract string
 	// Network is "testnet" or "public"; it picks the explorer links.
 	Network string
+	// Passphrase is the network passphrase, for deriving SAC ids.
+	Passphrase string
 	// Allow is the asset allow list Umbra credits, shown in the UI.
 	Allow []asset.Asset
 	Hub   *Hub
@@ -69,6 +71,7 @@ type Asset struct {
 	ID     string `json:"id"` // "native" or "CODE:ISSUER"
 	Code   string `json:"code"`
 	Issuer string `json:"issuer,omitempty"`
+	SAC    string `json:"sac,omitempty"` // set in /api/config only
 }
 
 func assetOf(id string) Asset {
@@ -91,6 +94,7 @@ type Deposit struct {
 	Ledger     uint32    `json:"ledger"`
 	ClosedAt   time.Time `json:"closed_at"`
 	Asset      Asset     `json:"asset"`
+	AssetSAC   string    `json:"asset_contract"`
 	From       string    `json:"from"`
 	UserID     *string   `json:"user_id"` // a string: u64 does not fit a JS number
 	Amount     string    `json:"amount"`  // stroops
@@ -106,7 +110,7 @@ func (s *Server) txURL(hash string) string {
 func (s *Server) depositOf(d ledger.Deposit) Deposit {
 	out := Deposit{
 		TxHash: d.TxHash, TxURL: s.txURL(d.TxHash), EventIndex: d.EventIndex, DepositRef: DepositRef(d.TxHash, d.EventIndex),
-		Ledger: d.Ledger, ClosedAt: d.ClosedAt, Asset: assetOf(d.Asset), From: d.From,
+		Ledger: d.Ledger, ClosedAt: d.ClosedAt, Asset: assetOf(d.Asset), AssetSAC: d.AssetContract, From: d.From,
 		Amount: d.Amount.String(), Display: Units(d.Amount), Verdict: string(d.Verdict), Reasons: d.Reasons,
 	}
 	if d.UserID != nil {
@@ -161,7 +165,11 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		ContractURL: "https://stellar.expert/explorer/" + s.Network + "/contract/" + s.Contract,
 	}
 	for _, a := range s.Allow {
-		c.Allow = append(c.Allow, assetOf(a.String()))
+		x := assetOf(a.String())
+		if sac, err := a.ContractID(s.Passphrase); err == nil {
+			x.SAC = sac
+		}
+		c.Allow = append(c.Allow, x)
 	}
 	writeJSON(w, http.StatusOK, c)
 }

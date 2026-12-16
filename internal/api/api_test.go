@@ -28,7 +28,7 @@ func newServer(t *testing.T) (*Server, *httptest.Server) {
 	t.Helper()
 	usdc, _ := asset.Parse(usdcID)
 	s := &Server{
-		Store: ledger.NewMemory(), Contract: contract, Network: "testnet",
+		Store: ledger.NewMemory(), Contract: contract, Network: "testnet", Passphrase: "Test SDF Network ; September 2015",
 		Allow: []asset.Asset{{}, usdc}, Hub: NewHub(),
 		Static: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Manivard</title>")}},
 		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -113,7 +113,9 @@ func TestUserFlow(t *testing.T) {
 
 	var cfg configResponse
 	getJSON(t, srv.URL+"/api/config", http.StatusOK, &cfg)
-	if cfg.Contract != contract || len(cfg.Allow) != 2 || cfg.Allow[0].Code != "XLM" {
+	if cfg.Contract != contract || len(cfg.Allow) != 2 || cfg.Allow[0].Code != "XLM" ||
+		cfg.Allow[0].SAC != "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" ||
+		cfg.Allow[1].SAC != "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" {
 		t.Fatalf("config: %+v", cfg)
 	}
 }
