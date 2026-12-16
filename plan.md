@@ -4,143 +4,339 @@
 **Window:** Dec 14 2026 17:00 to Dec 29 2026 21:00, Lagos time (UTC+1). The DoraHacks countdown is the official
 clock and late entries are refused. Only work done in the window is scored, and **the repo as it stood at the
 deadline is what gets judged.**
-**Builder:** solo, Lagos. GitHub `Fury03`.
-**Target:** 90+ on the judges' scale.
+**Builder:** solo, Lagos. GitHub `Fury03`. **Target:** 93+ on the judges' scale.
 
+> **Manivard: intelligent deposit infrastructure for Stellar.**
+> Know who paid. Know what they paid for. Know whether the deposit can be trusted. Know what happens next.
+>
 > Manivard watches every deposit. Umbra casts out the bad ones.
 
+Strategy adopted Dec 16 ("Intelligent Deposit Infrastructure"). M0 to M4 were built on the earlier plan and stay;
+this file now describes where the remaining work goes, layered on the core in section 0. Status lives in `milestones.md`.
+
 ---
 
-## 1. What we are building
+## 0. The core does not move
 
-An exchange or on-ramp today gives every user the same deposit address and asks them to type a memo. When the
-memo is missing or wrong, the money lands in the pooled account with no owner, and support has to match it by
-hand, or never does. The hackathon's own rules show the problem: "If you give an exchange deposit address, you must
-include the correct memo ... A prize sent to the address and memo you provided will not be sent again if it is
-lost." Manivard removes the memo.
+The strategy below is **added on top** of the original plan. None of these change, and any session that finds
+itself trading one away for a strategy feature has drifted:
 
-1. **Every user gets their own deposit address.** Manivard derives a muxed contract address (`W...`, CAP-84,
-   Protocol 30 "Bell") from one deposit contract plus the user's id. Funds sent to it land in the contract, and the
-   mux id says whose they are.
-2. **A Go watcher credits the right user.** `manivardd` follows token `transfer` events whose destination is the
-   deposit contract. For a muxed destination the event data is `{to_muxed_id, amount}`, so the watcher maps the mux
-   id to a user, writes an idempotent ledger entry and fires a signed webhook.
-3. **Umbra decides what is safe to credit.** Before crediting, Umbra checks the asset (issuer *and* code) with
-   Assay and returns one of four verdicts: `credit`, `hold`, `quarantine` or `refund`. Clean funds are credited and
-   swept to the treasury. Trap assets (clawback or revocable auth outside a known regulated issuer) and look-alikes
-   (right code, wrong issuer) are quarantined and can be refunded to the sender.
-4. **A small SDK** gives integrators `newAddress(userId)`, webhook verification and a balance read.
+1. Muxed contract addresses (`W...`, CAP-84) per customer, and now also per payment intent.
+2. The Go watcher reading SAC `transfer` events, idempotent on `(tx_hash, event_index)`, replay-tested.
+3. Umbra fails closed, with Assay's HTTP API as evidence **and** the deposit contract's on-chain `get_safety` check
+   before every sweep.
+4. One-call `sweep` of clean balances to the treasury and idempotent `refund` of quarantined deposits.
+5. A hosted demo, plus `docker compose up` that works from a fresh clone with no keys of ours.
+6. Verifiable proof only: contract ids and tx hashes Manivard made in the window, as explorer links; Assay's deploys
+   are Assay's.
+7. CI with Plumbline on the contract, gitleaks, clippy, staticcheck, Postgres replay tests.
+8. The anti-ai-frontend-ui skill for every screen.
+9. Assay used as a dependency, never copied, and disclosed under Earlier work.
 
-The official resources page warns builders: "Some assets are allowlisted or have clawback enabled. Check an asset's
-flags before you build around it, and always verify the issuer as well as the asset code." Umbra is that check,
-automated, for every incoming deposit. Quote it in the README.
+---
 
-### Important protocol fact
+## 1. Product thesis
 
-A token transfer to a contract address **does not call the contract**. So the deposit contract does not "receive"
-anything in code; the SAC (Stellar Asset Contract) emits the `transfer` event and the balance sits on the contract.
-Detection is the watcher's job. The contract's job is custody: `sweep` and `refund`, admin-gated, with an on-chain
-safety check.
+Manivard gives Stellar applications programmable deposit attribution, verification, monitoring, reconciliation and
+event-driven orchestration. It is a financial system first. Its intelligence comes from reliable transaction data,
+deterministic verification, reconciliation and explainable automation; AI makes that easier to understand and never
+stands in for it.
 
-### Components
+Every feature has to answer one of five questions for a deposit:
 
-| Part | Language | What it does |
+| Question | Capability | Subsystem |
 |---|---|---|
-| `contracts/deposit` | Rust, soroban-sdk 30.0.0 | Holds deposits sent to its `W...` addresses. `sweep(assets, treasury)` moves clean balances to the treasury in one call; `refund(asset, to, amount, deposit_ref)` returns quarantined funds. Admin-gated. Calls Assay's on-chain `get_safety(asset)` registry and refuses to sweep a flagged asset. |
-| `cmd/manivardd` | Go (go-stellar-sdk v0.9.x) | Watcher daemon: Stellar RPC `queryEvents` (beta) with `getEvents` as fallback, persisted cursor, crediting, webhooks, sweep scheduler. |
-| `internal/umbra` | Go | The safety net. New hackathon code. Verdict engine with reasons, backed by Assay. |
-| `internal/ledger` | Go | Postgres store; unique key on `(tx_hash, event_index)`. |
-| `sdk/` | Go first, JS snippet second (JS SDK 17.4.0, Node 22.12+) | `NewAddress(userID)`, `VerifyWebhook(sig, body)`. |
-| `web/` | Plain HTML/CSS/JS served by the Go binary | The demo "exchange": demo user, W- address and QR, live balance, quarantine tab with Refund, a "send test funds" button using Stellar Wallets Kit (plain JS build) with Varial or another testnet wallet. |
-| `docker-compose.yml` | | `manivardd`, Postgres, `assay serve`, the web UI. One command. |
+| Who sent it? | Deposit attribution (W- address → customer) | Deposit Engine |
+| What is it for? | Payment intent matching (W- address → order, amount, expiry) | Deposit Engine |
+| Is it acceptable? | Umbra verification against a versioned policy, with Assay evidence | Umbra Engine |
+| Was it processed correctly? | Journal, invariants, reconciliation | Ledger, Reconciliation Engine |
+| What happens next? | Durable events, signed webhooks, recovery | Event Engine |
 
-Pinned toolchain (from the official resources page): **Stellar CLI 30.0.1, soroban-sdk 30.0.0, JS SDK 17.4.0 on
-Node 22.12+.** Mainnet and testnet both run Protocol 30. Check
-https://developers.stellar.org/docs/networks/software-versions on day one in case of a patch release.
+If a feature answers none of them, it is out of scope.
 
-### How Umbra uses Assay
+### The problem
 
-Assay's engine packages are all under `internal/` (`internal/scan`, `internal/mechanics`, ...), and Go does not let
-another module import those. So Umbra uses Assay without changing it:
+A marketplace or fintech on Stellar has to receive payments, know which customer and which order each one belongs
+to, refuse unsafe assets, credit balances exactly once, tell its own backend, and keep an auditable record. Built by
+hand, that goes wrong in familiar ways: shared addresses and lost memos, duplicate credits, missed transactions,
+failed webhooks that nobody notices, unsafe assets accepted, inconsistent states and slow investigations. The
+hackathon's own rules show the memo half of it: "If you give an exchange deposit address, you must include the
+correct memo ... A prize sent to the address and memo you provided will not be sent again if it is lost." And the
+Resources page shows the asset half: "Some assets are allowlisted or have clawback enabled ... always verify the
+issuer as well as the asset code."
 
-- **Off-chain:** run Assay's own container (`assay serve`) as a compose service and call its documented HTTP API
-  (`POST /api/v1/scan`, Assay's `openapi.yaml`) through `internal/umbra/assayclient`.
-- **On-chain:** the deposit contract calls Assay's testnet safety registry (`get_safety(asset)`) before it sweeps,
-  so a trap asset cannot reach the treasury even if the daemon is wrong. Two independent gates.
+Manivard makes deposit processing **observable, verifiable, recoverable and programmable** behind one API.
 
-Fallback only if the HTTP route fails: add a public `pkg/` to Assay upstream. That puts window commits into earlier
-work and muddies the disclosure, so avoid it.
+### Who it is for
 
-**No Assay code is copied into the repo.** The README's "Earlier work" section says Assay, Plumbline and the
-anti-ai-frontend-ui skill were built before the hackathon by the same author, with links. **Assay's own registry
-deploy and its tx hashes are Assay's evidence, not Manivard's.** The rules disqualify "fake or borrowed on-chain
-evidence", so Manivard's README lists only transactions Manivard made during the window, and names the Assay
-registry id only as a dependency it calls.
+Beachhead: **Stellar fintechs and marketplaces** (a Nigerian on-ramp or exchange remains the worked example for
+market numbers). Payment platforms, subscription platforms and agent platforms are the next segments, named in the
+README as direction only. No industry verticals in the hackathon build.
 
-### Umbra verdicts
+---
 
-| Verdict | When | What happens |
+## 2. Architecture
+
+Six cooperating subsystems on Stellar, Soroban and Assay. The financial core runs with the intelligence layer
+switched off; nothing in detection, verification, crediting or webhook delivery depends on an AI provider.
+
+| Subsystem | Owns | Package (existing → planned) |
 |---|---|---|
-| `credit` | Known asset (issuer + code on the allow list, e.g. testnet USDC from Circle's issuer) or Assay severity none/low | Balance credited, webhook `deposit.credited`, eligible for sweep |
-| `hold` | Assay unreachable, unknown asset with no history, or amount over a per-user threshold | Not credited, webhook `deposit.held`, re-checked on a timer, operator can release |
-| `quarantine` | Assay reports a trap (clawback or revocable auth outside the regulated-issuer list), or a look-alike code from the wrong issuer | Never credited or swept, webhook `deposit.quarantined`, shown in the UI with the reason |
-| `refund` | Operator (or the demo user) refunds a quarantined deposit | Contract `refund` returns the funds to the sender, tx hash shown |
+| **Deposit Engine** | W- address registration, payment intents, observation, normalisation, attribution, asset identification, duplicate detection. The watcher emits normalised `deposit.detected` records; it does not credit. | `internal/watcher`, `internal/address`, `internal/asset` → `internal/deposits/{intents,lifecycle}` |
+| **Umbra Engine** | Asset eligibility, issuer verification, versioned policies, evidence freshness, decision records with reasons | `internal/umbra`, `internal/umbra/assayclient` → `internal/umbra/decisions` |
+| **Ledger** | Append-only journal of balanced entries; balances are a projection of it | `internal/ledger` (journal tables added) |
+| **Event Engine** | Transactional outbox, dispatcher, signed webhooks, retries, delivery records, subscriptions | `internal/events`, `internal/webhooks` |
+| **Reconciliation Engine** | Compares chain, observed, recorded, credited and communicated; opens recoverable tasks; safe idempotent re-drive | `internal/reconciliation` |
+| **Manivard Intelligence** | Rule-based anomalies, evidence-linked explanations, read-only natural-language queries over a fixed tool catalogue | `internal/intelligence/{anomalies,explanations,tools}` |
+| **Developer interface** | HTTP API (`/v1/payment-intents`, deposits, decisions, events), Go SDK, docs, operator console | `internal/api`, `sdk/go`, `web/` |
 
-Umbra fails closed: no verdict means `hold`, never `credit`. Every verdict stores Assay's reasons so the UI can say
-*why* in one plain sentence.
+On-chain: `contracts/deposit` holds deposits sent to its `W...` addresses; `sweep` moves clean balances to the
+treasury in one call and refuses assets Assay's `get_safety` registry flags; `refund` returns quarantined funds,
+idempotent per `deposit_ref`. A token transfer to a contract does not call the contract, so detection stays in the
+watcher, which reads SAC `transfer` events (data `{to_muxed_id, amount}` for muxed destinations). `getEvents`
+carries the watcher because the public testnet RPC does not offer `queryEvents`; the source interface keeps both.
+
+**CAP-84 is not CAP-27.** Muxed contract addresses (`W...`) and muxed accounts (`M...`) are different mechanisms.
+Test W- parsing and validation, customer and intent mapping, event decoding and SDK compatibility explicitly; never
+assume an M- path covers them. This is part of the innovation story.
+
+### Assay, Umbra, Manivard
+
+**Assay provides evidence. Umbra applies the consumer's deposit policy. Manivard enforces the decision.**
+
+The evidence chain is reproducible: ledger facts → Assay capability evaluation → evidence → attestation → Umbra
+policy decision. Present Assay as what it is, a capability evaluator with attested evidence, not as fraud-detection
+AI. Umbra reaches it two ways: Assay's HTTP API (`assay serve`, its engine is under `internal/` and cannot be
+imported) and the on-chain `get_safety` registry that gates `sweep`. Until Assay scans testnet, the `TRAP` verdict
+comes from Umbra's own Horizon issuer-flag check, and the decision record must say which evidence source was used.
+No Assay code is copied in; Assay's deploys are Assay's evidence, not Manivard's.
 
 ---
 
-## 2. How this scores
+## 3. Financial foundation
 
-The rules say judges "clone, build and run submissions, check on-chain references", and "claims the judges can't
-confirm count as not done." Ties go to the higher Working product score. So every claim in the README needs a way to
-check it: a command, a test, a link or a tx hash.
+An intelligent financial system that cannot guarantee correct accounting is not a good financial system. These
+come before any AI work. The full spec goes in `docs/deposit-lifecycle.md` (written in M5, tested against).
 
-| Criterion (weight) | What earns it | Where |
+### 3.1 Payment intents
+
+`POST /v1/payment-intents {customer_id, order_id, asset, amount, expires_at}` returns a **dedicated W- address per
+intent** (its own mux id, from a range separate from customer ids, for example intents from 2^32 up) plus the intent
+id. Matching rules:
+
+| Payment | Result |
+|---|---|
+| Exact amount, right asset, before expiry | intent `paid`, deposit credited against the order |
+| Less than the amount | intent `partially_paid`, stays open until expiry; credited to the customer, flagged |
+| More than the amount | intent `paid`; the excess credited to the customer and flagged for review |
+| Wrong asset | Umbra decides as usual; intent stays open |
+| After expiry | deposit attributed to the customer, intent stays `expired`, reconciliation task opened |
+| Unknown mux id | `unattributed`; never assigned to a guessed customer |
+
+Customer W- addresses (the current demo-exchange path) keep working as "top-up" intents with no amount.
+
+### 3.2 Deposit state machine
+
+```
+detected ──► attributed ──► verification_pending ──► verified ──► credit_pending ──► credited
+    │                            │      ▲                              │
+    ▼                            ▼      │ (evidence arrives)           ▼
+unattributed                   held ────┘                        credit_failed ──(safe retry)──► credit_pending
+    │                            │                                    │
+    └──► reconciliation ◄────────┴──── quarantined ──► refunded       └──► reconciliation
+                                           │
+                                           └──(authorised review, operator only)──► credit_pending
+```
+
+Transitions live in one package (`internal/deposits/lifecycle`), each with the actor allowed to trigger it
+(watcher, Umbra, ledger, operator, reconciler). Invariants, each with a test:
+
+1. A deposit is credited at most once. Replaying the same event 100 times creates one journal entry.
+2. A quarantined deposit reaches `credit_pending` only through an authorised operator review, recorded.
+3. A webhook failure never reverses a credit.
+4. A repeated observation never creates a financial entry.
+5. Missing or stale evidence never becomes `verified`; it is `held`.
+6. An unattributable deposit stays `unattributed`.
+7. Every state change writes its event to the outbox in the same database transaction.
+
+### 3.3 Append-only journal
+
+The `balances` table becomes a projection of an append-only journal of balanced entries. Illustrative accounts
+(the real model follows the contract's custody): a deposit debits `asset_clearing:<asset>` and credits
+`customer_liability:<customer>:<asset>`; quarantined funds credit `quarantine_suspense:<asset>`; a refund and a
+sweep each post their own entries. Corrections are compensating entries, never updates. Every credit references
+deposit id, tx hash, payment intent, customer, asset and issuer, the Umbra decision and its policy version.
+Test: every entry balances, and balances always equal the journal projection.
+
+### 3.4 Decision records
+
+Every Umbra verdict is stored as an inspectable record: `deposit_id`, `decision`, `reason_codes`, evidence source
+(`assay` / `horizon_flags` / `allow_list`) and `evidence_hash`, `evidence_fetched_at`, `policy_id`,
+`policy_version`, `evaluated_at`, `credit_status`. Policies are versioned files; a past decision can be re-evaluated
+against its recorded policy version and evidence and must give the same answer (test).
+
+### 3.5 Events and webhooks
+
+Event types: `deposit.detected`, `deposit.attributed`, `deposit.verification_started`, `deposit.verified`,
+`deposit.held`, `deposit.quarantined`, `deposit.credited`, `deposit.refunded`, `deposit.reconciliation_required`,
+`payment_intent.paid`, `payment_intent.expired`, `treasury.swept`, `webhook.delivery_failed`. Written to an outbox table in the same
+transaction as the state change; a dispatcher delivers them HMAC-signed with a timestamp, retries with backoff,
+records every attempt, and stops after a limit with a reconciliation task. Each event has an id so receivers can
+de-duplicate.
+
+### 3.6 Reconciliation
+
+Compares, per deposit and per window: (1) what Stellar says happened (re-read events, contract balances via
+`getLedgerEntries`), (2) what Manivard observed, (3) recorded, (4) credited in the journal, (5) successfully
+delivered. Each mismatch becomes a typed task (`observed_not_attributed`, `verified_not_credited`,
+`credited_not_delivered`, `chain_balance_mismatch`, `late_intent_payment`). Re-drive only through idempotent paths;
+anything else waits for an operator.
+
+---
+
+## 4. Manivard Intelligence (scoped)
+
+Optional and read-only. It never credits, holds, quarantines, refunds or changes policy. With no API key the product
+works fully and the intelligence page shows the deterministic parts only. The spec, tool catalogue and permission
+rules go in `docs/intelligence.md` (written in M8).
+
+1. **Anomaly rules (deterministic).** Rules over the event and decision data with a minimum window and a threshold,
+   for example: webhook failure rate above threshold; deposits verification-pending longer than N minutes; spike in
+   quarantined or unsupported assets; repeated payments to one intent; observed-but-not-credited count above zero
+   for longer than N minutes. Each anomaly states the affected count and links its evidence. An anomaly is an
+   investigation signal, not proof of fraud.
+2. **Explanations.** For a deposit, a deterministic summary built from its records (state history, decision record,
+   policy version, journal entries, deliveries). If an LLM is configured, it rephrases that structured evidence into
+   plain sentences and must cite the record ids it used; it cannot add facts that are not in the input.
+3. **Natural-language questions.** A fixed catalogue of read-only tools with strict input schemas
+   (`count_deposits_by_state`, `list_expired_intents`, `webhook_failures(window)`, `deposits_detected_not_credited`,
+   `reconciliation_exceptions(day)`, `assets_by_verification_failures`, `explain_deposit(id)`). The model chooses tools
+   and arguments; it never writes SQL. Answers link to the records they came from.
+
+Provider: one LLM behind an interface, configured only by environment variable, never committed. A test checks that
+every answer's cited ids exist and that no tool writes.
+
+**Deposit Intelligence Centre** (operator console page): deposit health counts, risk (decisions, evidence freshness,
+policy versions), operations (webhook reliability, latency, reconciliation backlog) and the investigation assistant,
+all from the same event and evidence model.
+
+---
+
+## 5. The demo
+
+A separate small app, **a marketplace that is a customer of Manivard** (its own name, in `examples/marketplace`,
+built with the Go SDK). A shopper checks out a 1 USDC order; the shop calls `POST /v1/payment-intents`, shows the
+intent's W- address, receives webhooks and marks the order paid. Three cases, each reproducible by a judge:
+
+1. **Success:** pay the intent with testnet USDC → detected, attributed, verified, credited (journal entry),
+   `deposit.credited` webhook, order paid.
+2. **Quarantine:** pay with `TRAP` or the look-alike USDC → quarantined, no credit, decision record and explanation
+   shown, Refund returns it on-chain.
+3. **Failure and recovery:** take the shop's webhook endpoint down, pay → credit happens, deliveries fail and are
+   recorded, an anomaly fires; bring it back → retries deliver once, reconciliation shows the task closed.
+
+Then the operator asks "Explain this payment and show the evidence" and gets the records behind it. The existing
+demo exchange pages become the operator console and the top-up path.
+
+---
+
+## 6. How this scores
+
+Judges "clone, build and run submissions, check on-chain references", and "claims the judges can't confirm count as
+not done." Every claim needs a command, a test, a link or a tx hash. Show measured results from reproducible tests;
+never invented figures.
+
+| Criterion (weight) | What earns it |
+|---|---|
+| Working product (30) | `docker compose up` with no keys of ours; the three demo cases run by a judge; contract ids and tx hashes as explorer links |
+| Innovation (25) | CAP-84 W- addresses per customer and per intent; Assay evidence → versioned Umbra policy → on-chain sweep gate; evidence-grounded explanations |
+| Market fit (25) | Marketplaces and fintechs; cited memo-loss and asset-risk sources; payment intents, webhooks and a Go SDK an integrator can adopt in an afternoon |
+| Code quality (20) | State machine and journal invariants as tests, 100x replay, outbox, fuzz and property tests, Plumbline, clippy, staticcheck, gitleaks; small packages |
+
+Metrics to measure and print from tests (README "Checks"): attribution accuracy, duplicate credit count (must be 0),
+detection-to-credit latency, webhook delivery success after recovery, reconciliation discrepancies found, decisions
+with full provenance, AI answers with all citations valid, time to run the integration example.
+
+### What 93+ needs, as checks
+
+93 means losing at most 7 points across all four criteria. Each line is a check a judge can run; if it cannot be
+confirmed, assume it scores zero.
+
+**Working product (target 29/30)**
+- [ ] Fresh clone → `cp .env.example .env` → `docker compose up` → console open in under 5 minutes on a clean
+      machine, first try, no errors in the logs or browser console (timed, written in the README)
+- [ ] Hosted demo up, all three demo cases runnable by a stranger in under 3 minutes each without help
+- [ ] Every contract id and tx hash in the README opens on the explorer and shows what the README says
+- [ ] No dead buttons, no "coming soon", no placeholder; every error state says what to do next
+
+**Innovation (target 23/25)**
+- [ ] W- address per customer and per intent working on testnet, with CAP-84 vs CAP-27 differences tested
+- [ ] Assay evidence → versioned Umbra policy → decision record → on-chain sweep gate, shown in one deposit's view
+- [ ] Evidence-grounded explanation of a real deposit, with every cited record id clickable
+
+**Market fit (target 23/25)**
+- [ ] One clear user (Stellar marketplaces and fintechs) and one clear pain, with cited sources, in the first screen
+      of the README
+- [ ] The marketplace example integrates through the Go SDK in under 100 lines of integration code (counted)
+- [ ] Payment intents, webhooks and reconciliation documented as an API a developer could adopt today
+
+**Code quality (target 19/20)**
+- [ ] CI green: Go tests on Postgres, contract tests, fuzz/property tests, Plumbline, clippy, staticcheck, gitleaks
+- [ ] Invariant tests named after the invariants in `docs/deposit-lifecycle.md`, 100x replay gives one credit
+- [ ] Small packages with one owner each, no dead code, honest "Limits" section in the README
+- [ ] Commit history reads as steady, small, well-described steps inside the window
+
+**Sleek** is not a rubric line, but it moves every line above: judges score what they enjoy using. It gets its own
+milestone (M10) with acceptance criteria.
+
+---
+
+## 7. Scope
+
+| Build | Defer (README roadmap only) | Exclude |
 |---|---|---|
-| Working product (30) | `git clone` + `docker compose up` works on a clean machine with no secrets needed (a seed script creates and funds testnet keys locally). Hosted demo a judge can use in two minutes: get a W- address, send testnet USDC, watch it credit; send the trap asset, watch Umbra quarantine it, press Refund. Contract ids and tx hashes as explorer links. | M2 to M7 |
-| Innovation (25) | Built on CAP-84 muxed contract addresses from the newest protocol. Two-layer safety (daemon verdict plus on-chain `get_safety` gate on sweep). One-call sweep. Checked against the Stellar Ecosystem DB for prior work in M0. | M0, M1, M4, M6 |
-| Market fit (25) | A named target user (a Nigerian on-ramp or exchange), the memo-loss problem with real cited sources (including the rules quote above and SDF's 2026 quarterly reports for payment volumes), SDK and webhooks so an integrator can adopt it in an afternoon. | M6, M8 |
-| Code quality (20) | Unit, replay and fuzz/property tests; Plumbline, clippy and staticcheck in CI; the DeFi security standards checklist applied to the contract; small packages; honest README with known limits. | Every milestone |
+| Payment intents, state machine, journal, decision records, outbox and webhooks, reconciliation, Go SDK, marketplace demo, rule-based anomalies, evidence-linked explanations, read-only NL questions | Voice, industry verticals, ML training and statistical anomaly models, agent marketplace, multi-chain, TS SDK | AI-made credit decisions, a compliance platform |
+
+**Cut order if time runs short (first cut first):** NL question assistant → LLM rephrasing (keep deterministic
+explanations) → anomaly rules beyond two → Intelligence Centre polish → sweep scheduler (keep manual sweep) →
+mainnet deploy and Stellar Registry name. Intelligence is always cut before reconciliation, and reconciliation is
+trimmed (to `credited_not_delivered` and `verified_not_credited`) before anything in the core.
+
+**Never cut:** everything in section 0 (W- addresses, Umbra with Assay and the on-chain gate, sweep and refund,
+hosted demo, keyless `docker compose up`, verifiable proof, Plumbline and gitleaks CI, the UI skill), plus payment
+intents, state machine invariants, journal, decision records, outbox webhooks, How to run, Earlier work, and the
+M10 polish and first-run time. Polish is protected time, not leftover time.
+
+Stellar has deterministic finality: there are no reorgs, so "reorg" tests are replay tests (restart, cursor rewind,
+overlapping pages). Nothing in the repo is aimed at judges rather than users: no hidden text, no instructions to AI
+reviewers.
 
 ---
 
-## 3. Scope rules
-
-1. **Protect the demo path first:** W- address, live credit, Umbra quarantine, Refund. Everything else is cut
-   before these are.
-2. **Cut order if behind** (first cut first): JS SDK snippet, hold-release UI, wallet-connect send button (keep the
-   CLI instructions), sweep scheduler (keep the manual button), metrics endpoint, mainnet deployment, Stellar
-   Registry name.
-3. **Never cut:** contract ids and tx hashes in the README, "How to run", the Earlier work disclosure, tests for
-   duplicates and restarts, Plumbline in CI.
-4. Testnet is the target. Mainnet also runs Protocol 30, so a small mainnet deploy of the contract (no real user
-   funds) is a stretch goal for M9 if everything else is done. The rules make you responsible for anything you put
-   on mainnet: keep it tiny.
-5. Stellar has deterministic finality, so there are no chain reorgs. The "reorg" tests are *replay* tests: the daemon
-   re-reads ledgers it already processed (restart, cursor rewind, RPC returning overlapping pages) and must not
-   double-credit. Say this in the README.
-6. Nothing in the repo is aimed at the judges rather than at users: no hidden text, no instructions to AI reviewers
-   in README, AGENTS.md or code comments. The rules treat "hidden or misleading content meant to influence how a
-   submission is evaluated" as grounds for disqualification.
-
----
-
-## 4. Risks
+## 8. Risks
 
 | Risk | Mitigation |
 |---|---|
-| CAP-84 tooling is new: wallets, SDKs or RPC may not handle sending to a `W...` address yet | Spike it on day one (M1) with the pinned CLI. Go/no-go Dec 16 21:00. Fallback: classic muxed `M...` accounts on a G treasury, same product story, no memo. |
-| `queryEvents` is beta | Wrap event reading behind one interface; `getEvents` is the fallback. Mention the choice in the README. |
-| Assay HTTP API changes or is slow | Pin the Assay image tag. Cache verdicts per asset. Fail closed to `hold`. |
-| Testnet reset or RPC outage during judging | `scripts/seed-demo.sh` redeploys, funds and recreates demo state in minutes. README lists the deploy date. Use a listed RPC provider as backup. |
-| Secret leak | `.env` git-ignored, `gitleaks` in CI, testnet keys generated by the seed script, never committed. The rules forbid exposing keys. |
-| Solo time; Christmas mid-window | Dec 25 is a light day. Submit by Dec 29 18:00, three hours before close. |
+| Scope grew with the strategy | Core first (M5, M6), checkpoint Dec 21, cut order above |
+| Assay testnet scanning not ready | Horizon flag check stays as the recorded evidence source; decision records name it |
+| LLM unavailable or wrong | Optional; deterministic explanations; citation check test |
+| Testnet reset or RPC outage | `scripts/seed-demo.sh`; README lists deploy date; backup RPC provider |
+| Secret leak (now including an LLM key) | `.env` only, gitleaks in CI |
+| Solo time, Christmas | Dec 25 light; submit Dec 29 18:00 |
 
 ---
 
-## 5. Resources to use (from the official Resources page)
+## 9. Beyond the hackathon (README roadmap, not claims)
+
+Stage 1 **Core**: attribution, intents, Umbra and Assay, journal, webhooks, reconciliation. Stage 2
+**Intelligence**: statistical anomalies, analytics, voice as a thin layer over the same tools. Stage 3 **Network**:
+public SDKs, configurable policies, orchestration, agent-compatible payment interfaces. The moat is the combination:
+financial correctness, verifiable risk evidence, grounded operational intelligence and one integration for
+developers.
+
+---
+
+## 10. Resources to use (from the official Resources page)
 
 - Protocol 30 "Bell" guide (muxed contract addresses): https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide
 - Software versions: https://developers.stellar.org/docs/networks/software-versions
@@ -169,7 +365,7 @@ check it: a command, a test, a link or a tx hash.
 
 ---
 
-## 6. Naming (for the README)
+## 11. Naming (for the README)
 
 - **Manivard** = Máni (the Norse moon) + vörðr (guardian): "moon guardian." It watches every deposit.
 - **Umbra** = the darkest part of a shadow, where bad deposits are held.
@@ -177,11 +373,11 @@ check it: a command, a test, a link or a tx hash.
 
 ---
 
-## 7. Submission checklist
+## 12. Submission checklist
 
 - [ ] Public repo, first commit after Dec 14 17:00 Lagos, MIT licence
 - [ ] README: what it is, the problem with cited sources, architecture diagram, **How to run**, contract ids, tx
-      hashes made by Manivard in the window (deploy, a credit, a quarantine, a refund, a sweep), naming section,
+      hashes made by Manivard in the window (deploy, a credit, a quarantine, a refund, a sweep, and the three demo cases), naming section,
       "Earlier work" (Assay, Plumbline, anti-ai-frontend-ui skill), third-party licences, known limits
 - [ ] `AGENTS.md` mirrors How to run
 - [ ] Hosted demo URL, working

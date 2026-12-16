@@ -1,8 +1,13 @@
 # CLAUDE.md: Manivard
 
-Manivard gives every user of an exchange or on-ramp their own Stellar deposit address (CAP-84 muxed contract
-addresses, `W...`), credits deposits with a Go watcher, and uses **Umbra** to credit, hold, quarantine or refund
-each one based on Assay's asset safety verdict. Built solo for Stellar Hacks: Full Orbit.
+Manivard is intelligent deposit infrastructure for Stellar. Every customer and every payment intent gets its own
+deposit address (CAP-84 muxed contract addresses, `W...`); a Go watcher detects and attributes deposits; **Umbra**
+verifies each one against a versioned policy using Assay's evidence; an append-only journal credits it exactly once;
+signed webhooks report it; reconciliation catches what went wrong; and an optional, read-only intelligence layer
+explains it. Built solo for Stellar Hacks: Full Orbit. Target: 93+.
+
+The strategy (adopted Dec 16) is **layered on top of the original core, never instead of it**. `plan.md` section 0
+lists the core that does not move.
 
 Read `plan.md` for the why and `milestones.md` for what is next. Update the milestone checkboxes when a done
 criterion is met, in the same commit as the work.
@@ -27,12 +32,28 @@ criterion is met, in the same commit as the work.
 7. **Crediting is idempotent.** The ledger has a unique key on `(tx_hash, event_index)`. Any change to the watcher
    must keep the duplicate, restart and replay tests green.
 8. **Demo path first.** W- address, live credit, Umbra quarantine and Refund must work at the end of every day
-   from M4 on. Do not merge anything that breaks them.
-9. **No invented facts.** No made-up statistics, customers, testimonials or logos, in docs or UI. Market numbers
+   from M4 on. Do not merge anything that breaks them. From M7 on, the three demo cases (success, quarantine and
+   refund, webhook failure and recovery) must too.
+9. **The core does not move.** Never trade away anything in `plan.md` section 0 (W- addresses, Umbra with Assay and
+   the on-chain gate, sweep and refund, hosted demo, keyless compose, verifiable proof, Plumbline and gitleaks, the UI
+   skill) for a strategy feature. Cut order when short of time: intelligence first, then trim reconciliation, never
+   the core.
+10. **Only the lifecycle changes state.** A deposit's state changes only through `internal/deposits/lifecycle`, by an
+   allowed actor, as defined in `docs/deposit-lifecycle.md`. The watcher observes and attributes; it never credits.
+11. **The journal is append-only and balanced.** Never UPDATE or DELETE journal rows; corrections are compensating
+   entries. Balances are a projection of the journal.
+12. **State change and event commit together.** Every state change writes its outbox event in the same database
+   transaction. Webhook failures never reverse a credit.
+13. **Every decision is reproducible.** Umbra decision records carry policy id and version, evidence source, evidence
+   hash and time. Policies are versioned files; never edit a released version, add a new one.
+14. **Intelligence is optional and read-only.** It never credits, holds, quarantines, refunds or edits policy. It uses
+   only the fixed tool catalogue in `internal/intelligence/tools` (no generated SQL), cites record ids, and invents
+   nothing. With no LLM key, the product still works fully. The key lives only in `.env`.
+15. **No invented facts.** No made-up statistics, customers, testimonials or logos, in docs or UI. Market numbers
    carry a source link.
-10. **Secrets.** Testnet secret keys live in `.env` (git-ignored) or the `stellar keys` store. Never commit a secret
+16. **Secrets.** Testnet secret keys live in `.env` (git-ignored) or the `stellar keys` store. Never commit a secret
    or private key, even a testnet one; the rules forbid exposing them and gitleaks runs in CI.
-11. **Do not create repos, push, deploy or post anywhere** unless the person asks in this session.
+17. **Do not create repos, push, deploy or post anywhere** unless the person asks in this session.
 
 ## Layout
 
@@ -40,14 +61,20 @@ criterion is met, in the same commit as the work.
 contracts/deposit/        Rust Soroban deposit contract (sweep, refund, get_safety gate; fuzz/ target)
 cmd/manivardd/            Go watcher daemon (main)
 internal/watcher/         RPC event follower (queryEvents, getEvents fallback), cursor store
-internal/ledger/          Postgres store, migrations
-internal/umbra/           verdict engine (credit / hold / quarantine / refund)
+internal/ledger/          Postgres store, migrations, append-only journal and balance projection
+internal/deposits/        intents (payment intents, matching, expiry) and lifecycle (the state machine)
+internal/events/          transactional outbox and dispatcher
+internal/reconciliation/  chain vs observed vs recorded vs credited vs delivered; typed tasks
+internal/intelligence/    anomalies, explanations, tools (read-only catalogue); optional
+internal/api/             HTTP API (/v1/payment-intents, deposits, decisions, webhook-subscriptions) and console API
+internal/umbra/           verdict engine (credit / hold / quarantine / refund), versioned policies, decision records
 internal/umbra/assayclient/  typed client for Assay's HTTP API
 internal/webhook/         signed webhook delivery with retries
 internal/address/         W- address derivation from contract id + user id
-sdk/go/, sdk/js/          NewAddress(userId), VerifyWebhook
-docs/                     prior-work.md, security.md, architecture
-web/                      demo exchange UI (plain HTML/CSS/JS, embedded with go:embed)
+sdk/go/                   CreatePaymentIntent, GetDeposit, VerifyWebhook, NewAddress
+examples/marketplace/     separate demo shop, a customer of Manivard, built on sdk/go
+docs/                     prior-work.md, security.md, deposit-lifecycle.md (M5), intelligence.md (M8), ui-qa.md (M10)
+web/                      operator console and customer top-up pages (plain HTML/CSS/JS, embedded with go:embed)
 scripts/                  deploy, seed, trap-asset setup
 docker-compose.yml        manivardd + postgres + assay + web
 .claude/skills/anti-ai-frontend-ui/   UI skill (see below)
@@ -179,18 +206,25 @@ again:
 
 - **Stack:** plain HTML, CSS and vanilla JS, served by the Go binary with `go:embed` from `web/`. No React, no
   bundler, no Tailwind. Live updates via Server-Sent Events from `manivardd`.
-- **Kind of interface:** a signed-in app (demo exchange dashboard plus an operator view). Read the skill's
+- **Kind of interface:** a signed-in app (operator console, customer top-up page) plus the marketplace example. Read the skill's
   `references/apps-and-dashboards.md` before planning any screen, and `references/ai-tells.md` before styling.
-- **Brand tokens:** none exist yet. The first UI task (milestone M4) creates `web/static/tokens.css` with the
-  colours, fonts, radii and spacing, following the skill's type-and-style test. After that the tokens are read-only.
+- **Brand tokens:** `web/static/tokens.css` (added Dec 16) holds the colours, fonts, radii and spacing. They are
+  read-only for every Manivard screen. The marketplace example is a separate shop: it gets its own small token file,
+  built with the same skill.
   The celestial names are not a licence for clichés: no starfield, no glow, no gradient moon. A restrained
   dark/light palette with one accent is enough.
 - **Real content only:** real testnet addresses, real balances, real tx hashes with links to a block explorer, real
   Umbra reasons. No placeholder text, no fake "trusted by" row.
 - **Wallets:** the "send test funds" button uses Stellar Wallets Kit's plain JS build (https://stellarwalletskit.dev);
   the Stellar Dev Skill's `dapp` guide covers the integration. The skill above still owns how it looks.
-- **Screens:** deposit (W- address, copy button, QR), balance with live activity list, quarantine list with reason and
-  Refund, operator view (holds, sweep button, last sweep tx). Each one needs loading, empty and error states.
+- **Screens:** customer top-up (W- address, copy, QR, balances, live deposits); operator console: deposits list,
+  deposit detail (lifecycle timeline, decision record with policy version and evidence, journal lines, webhook
+  deliveries), quarantine with Refund, sweep, reconciliation tasks, Deposit Intelligence Centre (health, risk,
+  operations, assistant); marketplace example: checkout with the intent's W- address, order status. Each needs
+  loading, empty and error states, and error text says what to do next.
+- **Sleek is a requirement.** The person wants the finished product to feel very polished. Build every screen to
+  that bar as it is made, and M10 is protected time for the final pass with measurable criteria (Lighthouse 95+,
+  no console errors, stranger tests). Never spend M10 on features.
 - **Downloads:** the skill says ask before downloading photos, fonts or icons. Ask the person, state the licence, and
   credit in `web/CREDITS.md`.
 - **QA:** run the skill's `references/qa-checklist.md`. If no browser is available in the session, say which checks

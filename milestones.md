@@ -4,19 +4,25 @@ All times Lagos (UTC+1). Window closes **Dec 29 21:00**; we submit by **Dec 29 1
 Each milestone is done only when every box under "Done when" is ticked and committed. Days are planned as one
 focused session each; the dates are targets, the order is the rule.
 
-| # | Milestone | Dates | Protects |
+| # | Milestone | Dates | Status |
 |---|---|---|---|
-| M0 | Repo, CI, skill | Dec 15 | Code quality |
-| M1 | W- address spike, **go/no-go** | Dec 15 to Dec 16 21:00 | Everything |
-| M2 | Deposit contract v1 on testnet | Dec 17 | Working product |
-| M3 | Watcher credits deposits | Dec 17 to Dec 19 | Working product |
-| M4 | Umbra quarantines a trap asset | Dec 19 to Dec 21 | Innovation, demo |
-| ✓ | **Checkpoint: demo path end to end** | Dec 21 21:00 | Scope |
-| M5 | Demo exchange UI | Dec 21 to Dec 23 | Working product |
-| M6 | Refund, auto-sweep, webhooks, SDK | Dec 23 to Dec 24 | Market fit, innovation |
-| M7 | Hardening: replay tests, compose, hosting | Dec 24 to Dec 26 | Code quality, product |
-| M8 | Market fit and README | Dec 26 to Dec 27 | Market fit |
-| M9 | Freeze, video, submit | Dec 28 to Dec 29 18:00 | All |
+| M0 | Repo, CI, skill | Dec 15 | Done (two small items open) |
+| M1 | W- address spike, **go/no-go** | Dec 15 to Dec 16 | **Go** |
+| M2 | Deposit contract v1 on testnet | Dec 16 | Done |
+| M3 | Watcher records deposits | Dec 16 | Done |
+| M4 | Umbra quarantines a trap asset | Dec 16 to Dec 17 | Done; Assay-on-testnet evidence in progress |
+| M5 | Financial core: intents, lifecycle, journal, decision records | Dec 17 to Dec 19 | |
+| M6 | Events: outbox, signed webhooks, retries; Go SDK | Dec 19 to Dec 21 | |
+| ✓ | **Checkpoint: the core is real** | Dec 21 21:00 | |
+| M7 | Reconciliation and the marketplace demo (three cases) | Dec 21 to Dec 23 | |
+| M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | |
+| M9 | Hardening, compose, hosting, docs | Dec 25 (light) to Dec 26 | |
+| M10 | **Sleek UI and a flawless judge first run** (protected time) | Dec 26 to Dec 27 | |
+| M11 | Freeze, video, submit | Dec 28 to Dec 29 18:00 | |
+
+If time runs short, cut **intelligence first, then trim reconciliation, never the core** (order in `plan.md`
+section 7). The core in `plan.md` section 0 never moves, and M10's polish time is never spent on features.
+Target: 93+, checked against `plan.md` section 6.
 
 ---
 
@@ -160,81 +166,154 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
 - [x] Assay stopped → new deposits go to `hold`, never `credit` (test: `TestWatcherHoldsWhenAssayIsDown`, `TestFailsClosed`)
 - [x] Both tx hashes in the README
 
-### Checkpoint, Dec 21 21:00: is the demo path real?
+## Remaining plan after the Dec 16 strategy change
 
-Run the demo path from a clean terminal: new user, W- address, USDC credits, trap asset quarantines. If any step
-fails, Dec 22 goes to fixing it and the cut order in `plan.md` section 3 applies (TS SDK first, then hold-release
-UI, then the sweep scheduler). Write the result here.
+The strategy in `plan.md` ("Intelligent Deposit Infrastructure") is mapped onto the work that is left. M0 to M4 stand
+as built. The demo-exchange UI work already done (deposit page, operator view, SSE, wallet send, one-click trap
+sends) is kept: it becomes the operator console and the customer top-up path. Its open QA items move to M9.
 
-## M5: Demo exchange UI (Dec 21 to Dec 23)
+Order rule: **core before reliability before intelligence.** Each milestone ends with a working, tested result.
 
-Use the anti-ai-frontend-ui skill for all of this (see `CLAUDE.md`).
+## M4 (finish): Assay evidence on testnet (Dec 16 to Dec 17, in progress)
 
-- Tokens file first, then screens: deposit (address, copy, QR), balance and live activity (SSE), quarantine list
-  with Umbra's reason and Refund, operator view (holds, sweep button, last sweep tx).
-- A "send test funds" helper: a Stellar Wallets Kit button (plain JS build) when the M1 notes say wallets can pay a
-  `W...` address, plus copyable CLI commands that always work, and a prefilled trap send. Point demo users to the
-  Sozu faucet (https://faucet.sozu.capital/) or Stellar Lab for a funded testnet wallet and USDC, and say in the UI
-  what Umbra will do with Sozu's USDC based on the M1 issuer check.
-- Loading, empty and error states on every screen.
+- When Assay scans testnet: bump the pin, run `assay serve` against testnet Horizon, send `TRAP` with
+  `MANIVARD_ASSAY_URL` set, record the tx, and note in `docs/prior-work.md` that Assay's testnet support was added
+  during the hackathon (in Assay's repo).
 
 **Done when**
-- [ ] A person who has never seen it gets a W- address, sees USDC credit and sees the trap quarantined in under
-      three minutes, without help
-- [ ] The skill's QA checklist run; unverified items listed in the PR or commit message
-- [x] No placeholder text, no invented numbers, explorer links on every tx
+- [ ] A `TRAP` quarantine whose evidence source is Assay, tx in the README
+- [ ] The Horizon flag check stays as a fallback and is named as the evidence source when used
 
-## M6: Refund, auto-sweep, webhooks, SDK (Dec 23 to Dec 24)
+## M5: Financial core: intents, lifecycle, journal, decisions (Dec 17 to Dec 19)
 
-- Refund button → contract `refund` → tx hash in the UI.
-- Sweep: one Soroban call moves all clean balances to the treasury; manual button plus a timer.
-- Webhooks: `deposit.credited`, `deposit.held`, `deposit.quarantined`, `deposit.refunded`, HMAC-signed, retried with
-  backoff, delivery log.
-- SDK: Go `NewAddress(userID)` and `VerifyWebhook`; a ten-line TS snippet in the README.
+- Write `docs/deposit-lifecycle.md` first: states, allowed transitions with their actor, the seven invariants
+  (`plan.md` 3.2), payment-intent matching rules (3.1), the account model (3.3). Code and tests follow the doc.
+- Payment intents: `POST /v1/payment-intents` and `GET /v1/payment-intents/{id}`; one W- address per intent from a
+  separate mux-id range; expiry; exact, under, over, wrong-asset, late and unknown-mux handling.
+- `internal/deposits/lifecycle`: the state machine; the only code allowed to change a deposit's state.
+  The watcher now stops at `detected` / `attributed` and hands over; crediting moves behind the lifecycle.
+- Journal: `journal_entries` and `journal_lines` (append-only, no UPDATE or DELETE grants), balances rebuilt as a
+  projection, a migration that posts opening entries for deposits already credited on testnet.
+- Decision records: `policy_id`, `policy_version`, evidence source, `evidence_hash`, `evidence_fetched_at`,
+  `reason_codes`; the policy as a versioned file in the repo.
 
 **Done when**
-- [ ] Refund and sweep tx hashes on testnet, in the README, made by Manivard during the window
-- [ ] A webhook receiver example verifies signatures (test)
-- [ ] SDK example compiles in CI
+- [ ] A real testnet USDC payment to an intent's W- address marks the intent `paid` and posts one balanced entry
+      (tx in the README)
+- [ ] Tests: 100x replay gives one credit; every journal entry balances; balances equal the projection; an illegal
+      transition is refused; expired, under- and overpaid intents; unknown mux id stays `unattributed`;
+      concurrent deposits for several customers
+- [ ] Re-evaluating a stored decision with its recorded policy version and evidence gives the same verdict (test)
+- [ ] Stale or missing evidence gives `held`, never `verified` (test)
 
-## M7: Hardening, compose and hosting (Dec 24 to Dec 26)
+## M6: Events, webhooks and the Go SDK (Dec 19 to Dec 21)
 
-Dec 25 is a light day: run tests, fix small things, nothing risky.
+- Outbox table written in the same transaction as every state change; dispatcher with HMAC-SHA256 signatures over
+  timestamp and body, exponential backoff, a delivery record per attempt, a retry limit that opens a reconciliation
+  task.
+- `POST /v1/webhook-subscriptions`; event ids for receiver de-duplication.
+- `sdk/go`: `CreatePaymentIntent`, `GetDeposit`, `VerifyWebhook`, `NewAddress(userID)`; an example that compiles in
+  CI.
 
-- `docker compose up` on a clean machine brings up manivardd, Postgres, Assay and the UI, seeded. The judges
-  clone, build and run it themselves, so it must need no private keys from us: the seed script generates and
-  funds fresh testnet keys locally (friendbot) and deploys its own contract instance.
-- `scripts/seed-demo.sh` recreates the demo after a testnet reset.
-- Host the stack (small VM, Fly.io or Render). Health page.
-- Rerun replay tests; add an RPC-outage test (daemon backs off and resumes).
+**Done when**
+- [ ] Kill the dispatcher mid-delivery and restart: every event delivered, none lost, receivers see duplicates only
+      with the same event id (test)
+- [ ] A credit with a dead webhook endpoint stays credited; deliveries recorded as failed (test)
+- [ ] SDK example verifies a real signed webhook in a test
+
+### Checkpoint, Dec 21 21:00: is the core real?
+
+From a clean terminal: create an intent, pay it on testnet, see it credited once with a journal entry and a
+delivered `deposit.credited` webhook; pay with `TRAP` and see it quarantined with a decision record. If any step
+fails, Dec 22 goes to fixing it and the cut order in `plan.md` section 7 applies (intelligence first). Write the
+result here.
+
+## M7: Reconciliation and the marketplace demo (Dec 21 to Dec 23)
+
+- `internal/reconciliation`: compare chain (re-read events, contract balances via `getLedgerEntries`), observed,
+  recorded, credited and delivered; typed tasks; idempotent re-drive only; operator view of open tasks.
+- `examples/marketplace`: a small separate shop (its own name), built on the Go SDK: checkout creates an intent,
+  shows the W- address and QR, receives webhooks, marks the order paid. A switch to take its webhook endpoint down.
+- The three demo cases scripted end to end (`scripts/demo-*.sh`) so a judge can run each one.
+- Sweep through the lifecycle: the operator's sweep (manual button, scheduler if time allows) posts its journal
+  entry and a `treasury.swept` event; the on-chain `get_safety` gate still refuses flagged assets.
+
+**Done when**
+- [ ] Case 1 success, case 2 quarantine and refund, case 3 webhook down then recovered, each with testnet tx hashes
+      in the README
+- [ ] Reconciliation finds a planted `credited_not_delivered` and a `verified_not_credited` and closes them safely
+      (tests)
+
+## M8: Manivard Intelligence (Dec 23 to Dec 24)
+
+Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behind.
+
+- `docs/intelligence.md`: the anomaly rules, the tool catalogue with input schemas, the read-only and no-SQL
+  rules, the citation rule, and what happens with no API key.
+- Anomaly rules (at least: webhook failure rate, verification-pending too long, observed-not-credited, quarantine
+  spike, repeated payments to one intent), each with window, threshold, affected count and evidence links.
+- Explanations: deterministic summary of a deposit's records; optional LLM rephrasing that cites record ids.
+- NL questions over the fixed read-only tool catalogue.
+- Deposit Intelligence Centre page in the operator console (health, risk, operations, assistant), built with the
+  anti-ai-frontend-ui skill.
+
+**Done when**
+- [ ] In demo case 3 the webhook-failure anomaly fires with the right count and links
+- [ ] "Explain this payment and show the evidence" returns the decision record, policy version, journal entry and
+      deliveries for a real deposit
+- [ ] Tests: no tool writes; every cited id in an answer exists; with no API key everything except NL questions and
+      rephrasing still works
+
+## M9: Hardening, compose, hosting, docs (Dec 25 light, to Dec 26)
+
+- `docker compose up` on a clean machine: manivardd, Postgres, Assay, operator console, marketplace. No keys of
+  ours: `scripts/seed-demo.sh` generates and funds testnet keys locally and deploys its own contract instance.
+- Host the stack; health page; backup RPC provider.
+- README: thesis and five questions, architecture diagram (from `plan.md` section 2), How to run, the three demo
+  cases with tx hashes, "Checks" with measured metrics from tests, naming, Earlier work, limits, roadmap stages.
+  `AGENTS.md` mirrors How to run. Market sources cited.
 
 **Done when**
 - [ ] Fresh clone + `cp .env.example .env` + `docker compose up` works, timed and noted in the README
 - [ ] Hosted URL works from a phone on mobile data
 - [ ] CI green, no skipped tests, gitleaks clean on the full history
+- [ ] Every number in the README has a link or comes from a test a judge can run
+- [ ] No hidden text or instructions aimed at AI reviewers anywhere in the repo
 
-## M8: Market fit and README (Dec 26 to Dec 27)
+## M10: Sleek UI and a flawless judge first run (Dec 26 to Dec 27, protected)
 
-- Target user: a Nigerian on-ramp or exchange. Gather real, cited sources on missing-memo deposits (exchange
-  support pages, recovery fees, public posts, and the hackathon rules' own memo warning) and network payment
-  volumes from SDF's 2026 quarterly reports. Leave out anything that cannot be sourced.
-- README: problem, who it is for, architecture diagram, How to run, contract ids and all tx hashes (deploy, credit,
-  quarantine, refund, sweep), Umbra verdict table, replay-not-reorg note, naming, Earlier work, limits.
-- `AGENTS.md` with How to run.
+Every screen built in M5 to M8 already uses the anti-ai-frontend-ui skill; this milestone is the pass that makes the
+whole product feel finished. No new features. Screens: operator console (deposits, deposit detail with lifecycle
+timeline, decision record and journal lines, Intelligence Centre, reconciliation tasks), customer top-up page, and
+the marketplace example.
+
+- Run the skill's full workflow again on every screen: tokens only from `web/static/tokens.css`, no AI tells
+  (`references/ai-tells.md`), plain copy (`references/copywriting.md`), data-dense type rules
+  (`references/apps-and-dashboards.md`), meaningful motion only (a deposit moving through its states live).
+- Open items carried from the earlier UI work: a send from a real wallet extension, Lighthouse, keyboard, dark mode,
+  the 320 to 430 px sweep with touch sizes forced.
+- First-run path for a judge: README top section → one command → console opens with a short "Try it" panel that
+  runs the three demo cases in order; each step says what just happened on-chain with an explorer link.
+- Empty, loading and error states on every screen, written as next steps ("Assay is not reachable, so new deposits
+  are held. Start it with ...").
 
 **Done when**
-- [ ] Every number in the README has a link, and every claim has a command, test, link or tx hash a judge can
-      check (unconfirmable claims count as not done)
-- [ ] No hidden text or instructions aimed at AI reviewers anywhere in the repo
-- [ ] Someone else (or a fresh Claude session) follows How to run with no questions
-- [ ] Contract ids and tx hashes are all clickable explorer links
+- [ ] The skill's QA checklist is run on every screen and the results are in `docs/ui-qa.md`, with what was not
+      verified
+- [ ] Lighthouse on the production build: Performance, Accessibility and Best Practices each 95 or higher
+- [ ] No console errors or warnings on any screen; no horizontal scroll from 320 px up
+- [ ] Every action responds within 100 ms (optimistic state or a visible pending state); live deposit updates land
+      within 2 s of the ledger closing
+- [ ] Two people who have never seen Manivard run the three demo cases from the README alone, each in under 10
+      minutes total, without asking a question; their stumbles are fixed and noted
+- [ ] A fresh clone on a second machine goes from `git clone` to the console in under 5 minutes, timed
 
-## M9: Freeze, video, submit (Dec 28 to Dec 29 18:00)
+## M11: Freeze, video, submit (Dec 28 to Dec 29 18:00)
 
-- Dec 28: feature freeze at 12:00. Record a 2 to 3 minute video of the demo path (optional under the rules, worth
-  doing). Fill the DoraHacks BUIDL page.
-- Stretch, only if all else is done: deploy the contract on mainnet with a tiny amount and record that tx, and
-  register the contract name in the Stellar Registry.
+- Dec 28: feature freeze at 12:00. Record a 2 to 3 minute video of the three demo cases and one explanation. Fill
+  the DoraHacks BUIDL page.
+- Dec 28 morning: run every check in `plan.md` section 6 ("What 93+ needs") and fix what fails before the freeze.
+- Stretch only if all else is done: tiny mainnet deploy of the contract; Stellar Registry name.
 - Dec 29: final check of the hosted demo and README links, submit by 18:00. 18:00 to 21:00 is buffer only.
 
 **Done when**
