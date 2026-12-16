@@ -11,6 +11,14 @@ credits it exactly once; and payment intents give each order its own `W...` addr
 
 *Manivard watches every deposit. Umbra casts out the bad ones.*
 
+**Hosted demo (testnet):** https://manivard.fly.dev, on Fly.io, deployed Dec 16. On it, payment intent
+`pi_ea975fe8195e76feb9c0992c1a66a237` was paid 0.5 Circle testnet USDC in tx
+[`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333)
+and went `paid`, credited exactly once (`GET https://manivard.fly.dev/v1/payment-intents/pi_ea975fe8195e76feb9c0992c1a66a237`).
+The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
+without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract:
+two databases on one contract would hand out the same intent mux ids.
+
 Status: early. Working on testnet:
 
 - `W...` addresses for customers (top-up accounts) and for payment intents (`POST /v1/payment-intents`, one mux id
