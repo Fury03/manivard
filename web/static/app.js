@@ -237,41 +237,80 @@ function home(gen) {
 
 let kitPromise = null;
 
+// Loads the kit once. The kit's own wallet list cannot be used from a keyboard (its rows are
+// not focusable and Escape does nothing), so the page draws its own list in a <dialog> and
+// uses the kit only to talk to the chosen wallet.
 function loadKit() {
   if (!kitPromise) {
-    kitPromise = import("/static/vendor/stellar-wallets-kit.js").then((m) => {
-      const css = getComputedStyle(document.documentElement);
-      const v = (name) => css.getPropertyValue(name).trim();
-      m.StellarWalletsKit.init({
-        modules: [new m.VarialModule(), new m.AlbedoModule(), new m.RabetModule(), new m.HanaModule()],
-        network: config.network_passphrase,
-        theme: {
-          "background": v("--surface"),
-          "background-secondary": v("--paper"),
-          "foreground-strong": v("--ink"),
-          "foreground": v("--ink"),
-          "foreground-secondary": v("--muted"),
-          "primary": v("--accent"),
-          "primary-foreground": v("--accent-ink"),
-          "transparent": "rgba(0, 0, 0, 0)",
-          "lighter": v("--surface"),
-          "light": v("--paper"),
-          "light-gray": v("--rule"),
-          "gray": v("--muted"),
-          "danger": v("--error"),
-          "border": v("--rule"),
-          "shadow": v("--shadow"),
-          "border-radius": v("--radius-panel"),
-          "font-family": v("--font-text"),
-        },
-      });
-      return m.StellarWalletsKit;
+    // LOBSTR's module is a separate file because its signer library is GPL-3.0 (web/CREDITS.md).
+    kitPromise = Promise.all([
+      import("/static/vendor/stellar-wallets-kit.js"),
+      import("/static/vendor/stellar-wallets-kit-lobstr.js"),
+    ]).then(([m, lobstr]) => {
+      const modules = [new m.VarialModule(), new lobstr.LobstrModule(), new m.AlbedoModule(),
+        new m.RabetModule(), new m.HanaModule()];
+      m.StellarWalletsKit.init({ modules, network: config.network_passphrase });
+      return { kit: m.StellarWalletsKit, modules };
     }).catch((err) => {
       kitPromise = null;
       throw new Error(`The wallet list did not load (${err.message}). Retry, or use the Stellar CLI below.`);
     });
   }
   return kitPromise;
+}
+
+// Shows the wallet list and resolves with the chosen wallet's address. Rejects with
+// {code: -1} when the person closes the list.
+async function chooseWallet({ kit, modules }) {
+  const found = await Promise.all(modules.map((mod) => mod.isAvailable().catch(() => false)));
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const list = h("ul", { class: "wallets" });
+    const dialog = h("dialog", { class: "wallets", "aria-labelledby": "wallets-h" },
+      h("h2", { id: "wallets-h" }, "Choose a wallet"),
+      h("p", { class: "notice" }, "Set it to Stellar testnet before you confirm."),
+      list,
+      h("div", { class: "actions end" },
+        h("button", { type: "button", class: "btn", onclick: () => dialog.close() }, "Cancel")));
+    modules.forEach((mod, i) => {
+      // The kit's Varial module talks to the Freighter extension (@stellar/freighter-api).
+      const name = mod.productId === "varial" ? "Freighter / Varial" : mod.productName;
+      const action = found[i]
+        ? h("button", { type: "button", class: "btn small primary" }, `Use ${name}`)
+        : h("a", { class: "btn small", href: mod.productUrl, rel: "noopener", target: "_blank" },
+          "Install", h("span", { class: "visually-hidden" }, ` ${name} (opens a new tab)`));
+      if (found[i]) {
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          action.textContent = "Waiting for the wallet…";
+          try {
+            kit.setWallet(mod.productId);
+            const { address } = await kit.fetchAddress();
+            settled = true;
+            dialog.close();
+            resolve(address);
+          } catch (err) {
+            settled = true;
+            dialog.close();
+            reject(err);
+          }
+        });
+      }
+      list.append(h("li", {},
+        h("span", { class: "name" }, name,
+          h("span", { class: "muted" }, found[i] ? (mod.productId === "albedo" ? " runs in a browser window" : " found") : " not installed")),
+        action));
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (!settled) reject({ code: -1, message: "Closed" });
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    // Start on the first wallet that can be used now, not on an Install link.
+    const firstUse = list.querySelector("button");
+    if (firstUse) firstUse.focus();
+  });
 }
 
 // Wallets Kit rejects with {code, message} objects, not Errors.
@@ -318,8 +357,9 @@ function walletForm(user) {
     send.disabled = true;
     try {
       say("Opening the wallet list…");
-      const kit = await loadKit();
-      const { address } = await kit.authModal();
+      const loaded = await loadKit();
+      const kit = loaded.kit;
+      const address = await chooseWallet(loaded);
       say(`Building the transfer from ${short(address)}…`);
       const built = await api("/api/pay/build", {
         method: "POST",
@@ -343,13 +383,14 @@ function walletForm(user) {
       fail(walletMessage(err), err && err.body && err.body.tx_hash ? err.body : null);
     } finally {
       send.disabled = false;
+      send.focus();
     }
   });
 
   return [
     h("p", { class: "step" }, "From a browser wallet"),
     h("p", { class: "notice" },
-      "Varial (formerly Freighter), Albedo, Rabet or Hana, set to testnet. Albedo runs in the browser, no extension needed. ",
+      "Freighter (Varial), LOBSTR, Albedo, Rabet or Hana, set to testnet. Albedo runs in the browser, no extension needed. ",
       "Manivard builds the transfer; your wallet shows it and signs it."),
     form,
     status,
@@ -483,7 +524,7 @@ async function account(gen, id) {
   }
   stop();
   if (gen !== pageGen) return;
-  localStorage.setItem("manivard.account", user.id);
+  if (user.registered) localStorage.setItem("manivard.account", user.id);
 
   const balances = h("div");
   const activity = h("div");
@@ -512,6 +553,9 @@ async function account(gen, id) {
   renderActivity(user.deposits);
 
   body.replaceChildren(
+    user.registered ? null : h("p", { class: "notice banner" },
+      `Account ${user.id} was never opened on this exchange, but its W… address below received deposits, so they are shown here. `,
+      "To try the demo, ", h("a", { href: "/" }, "open your own account"), "."),
     h("div", { class: "grid" },
       h("section", { class: "panel", "aria-labelledby": "addr-h" },
         h("div", { class: "head" }, h("h2", { id: "addr-h" }, "Deposit address")),
@@ -532,7 +576,7 @@ async function account(gen, id) {
     h("section", { class: "panel", "aria-labelledby": "act-h" },
       h("div", { class: "head" }, h("h2", { id: "act-h" }, "Deposits")),
       activity, announce),
-    sendPanel(user));
+    user.registered ? sendPanel(user) : null);
 
   // Live: a new deposit for this account reloads balances and adds the row on top.
   const onDeposit = async (d) => {
