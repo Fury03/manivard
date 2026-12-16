@@ -47,7 +47,11 @@ type Reconciler struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 
+	// Chain, if set, is asked what the deposit contract holds, for chain_balance_mismatch.
+	Chain Chain
+
 	lastRedrive map[int64]time.Time
+	seen        map[string]chainSighting
 }
 
 // Report says what one pass found and did.
@@ -105,7 +109,7 @@ func (r *Reconciler) Run(ctx context.Context) {
 func (r *Reconciler) Pass(ctx context.Context) (Report, error) {
 	rep := Report{At: r.now().UTC()}
 	var errs []error
-	for _, check := range []func(context.Context, *Report) error{r.verifiedNotCredited, r.creditedNotDelivered, r.closeDeliveredFailures} {
+	for _, check := range []func(context.Context, *Report) error{r.verifiedNotCredited, r.creditedNotDelivered, r.closeDeliveredFailures, r.chainBalance} {
 		if err := check(ctx, &rep); err != nil {
 			errs = append(errs, err)
 		}
@@ -115,7 +119,7 @@ func (r *Reconciler) Pass(ctx context.Context) (Report, error) {
 		return rep, errors.Join(append(errs, err)...)
 	}
 	for _, t := range tasks {
-		if t.Status == lifecycle.TaskOpen && (t.Type == lifecycle.TaskVerifiedNotCredited || t.Type == lifecycle.TaskCreditedNotDelivered) {
+		if t.Status == lifecycle.TaskOpen && (t.Type == lifecycle.TaskVerifiedNotCredited || t.Type == lifecycle.TaskCreditedNotDelivered || t.Type == lifecycle.TaskChainBalanceMismatch) {
 			rep.Open++
 		}
 	}

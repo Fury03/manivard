@@ -46,6 +46,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/api"
+	"github.com/Fury03/manivard/internal/chainread"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/horizon"
@@ -263,7 +264,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 	}
 	machine.OnChange = func(lifecycle.Deposit) { nudge() }
-	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log}
+	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log,
+		Chain: &chainread.Reader{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract}}
 	w := &watcher.Watcher{
 		Source:    watcher.NewFallback(q, g, log),
 		Store:     store,

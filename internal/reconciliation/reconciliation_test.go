@@ -230,3 +230,64 @@ func TestCreditedNotDelivered(t *testing.T) {
 		})
 	}
 }
+
+type fakeChain struct{ held *big.Int }
+
+func (f *fakeChain) Balance(context.Context, string, string) (*big.Int, error) { return f.held, nil }
+
+// TestChainBalanceMismatch checks that a contract balance that differs from the journal is
+// flagged only when the same difference is seen again after StuckAfter, that matching
+// balances raise nothing, and that the task closes when the balances agree again.
+func TestChainBalanceMismatch(t *testing.T) {
+	for name, open := range ledgertest.Stores(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open(t)
+			ctx := context.Background()
+			if _, err := st.NewUser(ctx); err != nil {
+				t.Fatal(err)
+			}
+			clock := time.Now().UTC()
+			chain := &fakeChain{held: big.NewInt(10_000_000)}
+			r := &reconciliation.Reconciler{Store: st, Machine: machine(t, st), Log: quiet, Chain: chain,
+				StuckAfter: 2 * time.Minute, Now: func() time.Time { return clock }}
+			d := deposit(1, 10001)
+			if got, _, err := machine(t, st).Observe(ctx, d, cursor.Cursor{Ledger: d.Ledger, EventID: d.EventID}); err != nil || got.State != lifecycle.Credited {
+				t.Fatalf("credit: %v %v", got.State, err)
+			}
+			pass := func() reconciliation.Report {
+				t.Helper()
+				clock = clock.Add(3 * time.Minute)
+				rep, err := r.Pass(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return rep
+			}
+			if rep := pass(); rep.Opened != 0 || len(tasksOf(t, st, lifecycle.TaskChainBalanceMismatch)) != 0 {
+				t.Fatalf("matching balances raised %+v", rep)
+			}
+			chain.held = big.NewInt(4_000_000) // funds left the contract without the journal knowing
+			if pass(); len(tasksOf(t, st, lifecycle.TaskChainBalanceMismatch)) != 0 {
+				t.Fatal("a first sighting must not raise a task: it may be a deposit in flight")
+			}
+			rep := pass()
+			ts := tasksOf(t, st, lifecycle.TaskChainBalanceMismatch)
+			if rep.Opened != 1 || len(ts) != 1 || ts[0].Status != lifecycle.TaskOpen || ts[0].DepositID != 0 {
+				t.Fatalf("second sighting: %+v, tasks %+v, want one open task with no deposit", rep, ts)
+			}
+			if pass(); len(tasksOf(t, st, lifecycle.TaskChainBalanceMismatch)) != 1 {
+				t.Error("the same mismatch must not open a second task")
+			}
+			chain.held = big.NewInt(10_000_000)
+			if rep := pass(); rep.Closed != 1 {
+				t.Errorf("after the balances agree: %+v, want the task closed", rep)
+			}
+			if ts := tasksOf(t, st, lifecycle.TaskChainBalanceMismatch); ts[0].Status != lifecycle.TaskClosed {
+				t.Errorf("task %+v, want closed", ts[0])
+			}
+			if after, _ := st.Deposit(ctx, 1); after.State != lifecycle.Credited {
+				t.Errorf("the check must not move a deposit: %s", after.State)
+			}
+		})
+	}
+}

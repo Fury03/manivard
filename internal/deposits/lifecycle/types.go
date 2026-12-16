@@ -271,6 +271,8 @@ const (
 	// The two the reconciler opens (internal/reconciliation).
 	TaskVerifiedNotCredited  = "verified_not_credited"
 	TaskCreditedNotDelivered = "credited_not_delivered"
+	// TaskChainBalanceMismatch: what the deposit contract holds differs from the journal.
+	TaskChainBalanceMismatch = "chain_balance_mismatch"
 )
 
 // Task is a reconciliation task.

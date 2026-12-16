@@ -5,6 +5,7 @@ import {
 
 const typeWords = {
   verified_not_credited: ["Cleared but not credited", "Umbra cleared the deposit and the credit did not complete. The reconciler credits it again through the lifecycle."],
+  chain_balance_mismatch: ["Contract balance differs from the journal", "What the deposit contract holds on chain is not what the journal says it should. Nothing is changed automatically: find the transfer or sweep the journal does not know about."],
   credited_not_delivered: ["Credited but not delivered", "The credit stands, but a subscriber did not get the deposit.credited event. The reconciler retries the delivery with the same event id."],
   late_intent_payment: ["Late payment", "A payment reached an intent after it expired. It was credited to the customer; a person decides what to do about the order."],
   webhook_delivery_failed: ["Webhook gave up", "A delivery used all its attempts. Retry it from Webhooks once the endpoint is back."],
