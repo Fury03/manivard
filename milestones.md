@@ -33,8 +33,7 @@ Not done, next in order:
    quarantined. Built and live: the Assay client, Umbra's rules, the verdict cache, `scripts/trap-asset.sh`,
    look-alike USDC quarantined (tx `6e180810…`) and Circle USDC credited (tx `05b1e7d7…`). When Assay scans testnet,
    bump the pin, run `assay serve` against testnet Horizon, send `TRAP` and record the quarantine.
-   Earlier note: Umbra's Assay check and quarantine. `internal/umbra.AllowList` is the stub to replace; the watcher already
-   holds any verdict that has no reasons. `deposit_ref` for refunds is `sha256(tx hash || event index as 4
+   `deposit_ref` for refunds is `sha256(tx hash || event index as 4
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
    Assay's live attestations are months old and USDC and XLM have none.
