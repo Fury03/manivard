@@ -1,6 +1,8 @@
 /* Layout and components. Colours, fonts, radii, spacing come from tokens.css only. */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* scrollbar-gutter: the page loads short and grows, and a scrollbar appearing then would
+   shift everything sideways (Lighthouse measured CLS 0.62 from it). */
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 body {
   margin: 0;
   background: var(--paper);
@@ -35,7 +37,8 @@ code, .mono { font-family: var(--font-mono); font-size: 13px; overflow-wrap: any
 .bar nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
 .bar nav a:hover:not([aria-current="page"]) { background: var(--paper); }
 
-main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-7); }
+/* min-height keeps the footer below the fold while content loads, so it does not jump. */
+main { flex: 1; min-height: 100svh; width: 100%; max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-7); }
 main:focus { outline: none; }
 .foot { color: var(--muted); font-size: 13px; line-height: 18px; padding: var(--space-5); border-top: 1px solid var(--rule); }
 .foot .inner { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
@@ -78,7 +81,11 @@ h2 { font-size: 18px; line-height: 26px; font-weight: 600; margin: 0 0 var(--spa
 .btn.primary:hover { filter: brightness(0.95); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn.small { min-height: 36px; padding: var(--space-1) var(--space-3); font-size: 13px; }
-@media (pointer: coarse) { .btn.small { min-height: 44px; } }
+@media (pointer: coarse) {
+  .btn.small { min-height: 44px; }
+  /* Links in cells, fact lists and the footer: a 44 px tall hit area on touch, same layout. */
+  td a, dd a, .foot a { display: inline-block; padding-block: 14px; margin-block: -14px; }
+}
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .saved { color: var(--muted); font-size: 13px; }
 
@@ -86,7 +93,7 @@ h2 { font-size: 18px; line-height: 26px; font-weight: 600; margin: 0 0 var(--spa
 form.inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
 label { display: block; font-weight: 500; font-size: 14px; line-height: 20px; margin-bottom: var(--space-1); }
 input[type="text"], select {
-  font: 400 15px/24px var(--font-text); min-height: 44px; padding: var(--space-2) var(--space-3); width: 14ch;
+  font: 400 16px/24px var(--font-text); /* 16 px or more, or iOS zooms on focus */ min-height: 44px; padding: var(--space-2) var(--space-3); width: 14ch;
   border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); color: var(--ink);
 }
 .field-error { color: var(--error); font-size: 13px; margin: var(--space-1) 0 0; }
@@ -94,6 +101,30 @@ form.pay { margin: var(--space-3) 0 var(--space-2); }
 form.pay select { width: 10ch; }
 form.pay input { width: 10ch; }
 .pay-status { margin-bottom: var(--space-4); }
+
+/* Wallet list: a native dialog (focus moves in, Tab stays in, Escape closes). */
+dialog.wallets {
+  width: min(440px, calc(100vw - 32px)); padding: var(--space-5); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: var(--radius-panel); box-shadow: var(--shadow);
+}
+dialog.wallets::backdrop { background: rgb(21 20 18 / 0.45); }
+dialog.wallets h2 { margin-bottom: var(--space-1); }
+ul.wallets { list-style: none; margin: var(--space-4) 0; padding: 0; border-top: 1px solid var(--rule); }
+ul.wallets li {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--rule);
+}
+ul.wallets .name { font-weight: 600; }
+ul.wallets .name .muted { font-weight: 400; font-size: 13px; }
+.actions.end { justify-content: flex-end; }
+@media (max-width: 600px) {
+  /* A bottom sheet on phones. */
+  dialog.wallets {
+    width: 100%; max-width: 100%; margin: auto 0 0; max-height: 85dvh; overflow: auto;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  }
+}
 .pay-status p { margin: 0; overflow-wrap: anywhere; }
 .pay-status:has(p) { margin-top: var(--space-2); }
 ul.plain { margin: var(--space-2) 0 var(--space-3); padding-left: var(--space-5); color: var(--muted); }
@@ -132,6 +163,8 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 
 /* States */
 .notice { color: var(--muted); margin: 0; }
+.notice.banner { background: var(--accent-soft); color: var(--ink); border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4); margin-bottom: var(--space-5); }
 .error-box { border-left: 3px solid var(--error); padding: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
 .error-box p { margin: 0 0 var(--space-2); }
 .skeleton { color: var(--muted); }
