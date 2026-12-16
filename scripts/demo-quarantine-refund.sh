@@ -49,7 +49,7 @@ RTX=$(echo "$OUT" | grep -oE '[0-9a-f]{64}' | tail -1)
 note "refund tx: $EXPLORER/$RTX"
 
 say "5. Record the refund in Manivard"
-curl -fsS -X POST "$MANIVARD_URL/v1/deposits/$ID/refund" -H 'Content-Type: application/json' \
+curl -fsS -X POST "$MANIVARD_URL/v1/deposits/$ID/refund" ${MANIVARD_OPERATOR_TOKEN:+-H "Authorization: Bearer $MANIVARD_OPERATOR_TOKEN"} -H 'Content-Type: application/json' \
   -d "{\"operator\":\"demo-script\",\"refund_tx\":\"$RTX\"}" | jq -c '.deposit | {id,state}'
 wait_order "$ORDER" refunded 60
 say "Case 2 passed: $TRAP_CODE payment $TX quarantined, refunded by $RTX"
