@@ -145,6 +145,8 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
 (see "Demo exchange"), `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
+`MANIVARD_OPERATOR_TOKEN` (when set, recording a refund or a sweep needs `Authorization: Bearer <token>`; the demo
+scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has one set),
 `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),
 `MANIVARD_WEBHOOK_MAX_ATTEMPTS` (delivery attempts before giving up, default 8) and `MANIVARD_WEBHOOK_BACKOFF` (first retry
 delay as a Go duration, doubling to at most 1h, default 10s).
@@ -257,6 +259,7 @@ SHOP_ASSET=native go run ./examples/marketplace
 scripts/demo-success.sh
 scripts/demo-quarantine-refund.sh
 scripts/demo-webhook-recovery.sh
+scripts/demo-sweep.sh                                    # after a case: sweep the contract's XLM to the treasury
 ```
 
 The scripts need the `stellar` CLI, `curl` and `jq`, and keys named `mv-sender` (pays) and `mv-admin` (the contract
@@ -272,6 +275,13 @@ Run on testnet on Dec 16 2026 against Manivard's own development contract
 | 1. Success | Order KK-1001: 2 XLM to the order's `W...` address; credited once; order `paid` | payment [`4643e3fb…`](https://stellar.expert/explorer/testnet/tx/4643e3fbb0e9a65c080e7cf6655f431a4459c8cbc9eec685737ea1c19422ac0c) |
 | 2. Quarantine and refund | Order KK-1006: 2 `TRAP` quarantined (`issuer_clawback`, `assay_severity_high`), order `under review`; refunded with the admin key, recorded through `POST /v1/deposits/{id}/refund`; order `refunded` | payment [`c19f1585…`](https://stellar.expert/explorer/testnet/tx/c19f1585bda20277706603ebd7b2a111fa21e19521a819791264018beaf827a2), refund [`ab88849a…`](https://stellar.expert/explorer/testnet/tx/ab88849a82c1fd10e6f8ee18ffd0b496668c2ca69fd8758cc2959906a80b1691) |
 | 3. Webhook down, then recovered | Order KK-1005: endpoint off, 2 XLM credited anyway, order stayed `awaiting payment`, a `webhook_delivery_failed` task opened; endpoint back on, reconciliation re-drove the deliveries, order `paid`, tasks closed | payment [`258453ce…`](https://stellar.expert/explorer/testnet/tx/258453ce62f152fa4a23415b8d2ce87c4b26fd1ceb3830a353d040bb0b0dc137) |
+
+A sweep moves the contract's XLM to the treasury: the operator runs the contract's `sweep` with the admin key and
+records it with `POST /v1/treasury/sweeps`, which posts a journal entry (`treasury` debited, `custody` credited) and a
+`treasury.swept` event in one transaction, and moves no deposit. On the dev contract: 6 XLM swept in
+[`8f47875c…`](https://stellar.expert/explorer/testnet/tx/8f47875cbea5f2175c01edce6ca52d6a070bdcdec6db528761c047b3ecf7c0af),
+then 2 XLM in [`b26a2f07…`](https://stellar.expert/explorer/testnet/tx/b26a2f0747ae24032c349e029e4a0298ae5ba48dda49513deb979d88deca2a73)
+(`scripts/demo-sweep.sh`). The quarantined `TRAP` stays in the contract, which refuses to sweep it.
 
 The refund transaction hash is recorded as the operator reports it; Manivard does not yet read the contract's refund
 event back to confirm it (listed under "not done" for M7).

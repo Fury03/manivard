@@ -145,10 +145,17 @@ that is one account, and every move debits the account it rests in and credits t
 | credited after a hold or an operator review | `credit` | `held` or `quarantine` | `customer:<customer_id>` |
 | refunded | `refund` | `quarantine` | `custody` |
 
+| swept to the treasury (kind `sweep`, no deposit) | `sweep` | `treasury` | `custody` |
+
 `custody` is an asset (debit-normal); the others are what Manivard owes or has yet to decide (credit-normal). So, per
 asset, `custody` always equals the sum of the other accounts, and it should equal the contract's on-chain balance
 less what was swept (reconciliation, M7, checks that). A customer's balance is credits minus debits on
 `customer:<id>`.
+
+A sweep moves what the contract holds of one asset to the treasury. It belongs to no deposit and customers are
+still owed what they paid; it is unique per (transaction, asset). It is refused if it is more than `custody` less
+what is `held`, `quarantine` and `unattributed`, because a refund or a review still needs those funds in the
+contract. [`TestStores/*/sweeps`, `TestRecordSweep`]
 
 Every credit entry records the deposit id, tx hash, payment intent, customer, asset (code and issuer), the Umbra
 decision and its policy id and version.
@@ -200,6 +207,7 @@ Written to `outbox_events` in the same transaction as the change that caused the
 | `reconciliation_required` | `deposit.reconciliation_required` |
 | intent becomes `paid` | `payment_intent.paid` |
 | intent becomes `expired` | `payment_intent.expired` |
+| the operator records a sweep | `treasury.swept` (no deposit; data: asset, amount, tx_hash, operator) |
 
 `unattributed`, `credit_pending` and `credit_failed` write no event of their own; the reconciler's task (M7) is what
 reports them. A webhook delivery that gives up writes `webhook.delivery_failed` (section 9).
@@ -254,8 +262,9 @@ delivery was retried and delivered". [`TestCreditedNotDelivered`]
 
 ## 11. What is not built yet
 
-- Reading the contract's `refund` and `sweep` events back into the lifecycle (M7). The `refunded` transition and its
-  entry exist and are tested; the operator still runs the refund with the Stellar CLI.
+- Reading the contract's `refund` and `sweep` events back into the lifecycle. The `refunded` transition and the
+  sweep entry exist and are tested; the operator runs both on chain with the Stellar CLI and reports the transaction
+  (`POST /v1/deposits/{id}/refund`, `POST /v1/treasury/sweeps`), and Manivard records the hash as given.
 - Reconciliation against the chain itself (`chain_balance_mismatch`).
-- Authentication on `/v1`. The API is open, which is acceptable on testnet only: anyone who can reach it can read
+- Authentication on `/v1`, except that `MANIVARD_OPERATOR_TOKEN`, when set, guards recording a refund or a sweep. The rest of the API is open, which is acceptable on testnet only: anyone who can reach it can read
   deposits and add webhook subscriptions.
