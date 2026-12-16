@@ -51,8 +51,8 @@ func TestParseRealTestnetEvents(t *testing.T) {
 		if d.Asset != tt.asset || a.String() != tt.asset || d.AssetContract != tt.sac {
 			t.Errorf("tx %s: asset %s (%s), want %s (%s)", tt.tx[:8], d.Asset, d.AssetContract, tt.asset, tt.sac)
 		}
-		if d.UserID == nil || *d.UserID != tt.user {
-			t.Errorf("tx %s: user %v, want %d", tt.tx[:8], d.UserID, tt.user)
+		if d.MuxID == nil || *d.MuxID != tt.user {
+			t.Errorf("tx %s: user %v, want %d", tt.tx[:8], d.MuxID, tt.user)
 		}
 		if d.Amount.Cmp(big.NewInt(tt.amount)) != 0 {
 			t.Errorf("tx %s: amount %s, want %d", tt.tx[:8], d.Amount, tt.amount)
@@ -75,7 +75,7 @@ func TestParseSynthetic(t *testing.T) {
 			[]xdr.ScVal{sym("mint"), addr(t, m2Contract), str(usdc.String())},
 			mapOf("amount", i128(big.NewInt(7)), "to_muxed_id", u64(42)))
 		d, _, err := p.Parse(ev)
-		if err != nil || *d.UserID != 42 || d.Amount.Int64() != 7 || d.From != usdcIssuer {
+		if err != nil || *d.MuxID != 42 || d.Amount.Int64() != 7 || d.From != usdcIssuer {
 			t.Fatalf("%+v %v", d, err)
 		}
 	})
@@ -85,7 +85,7 @@ func TestParseSynthetic(t *testing.T) {
 			[]xdr.ScVal{sym("transfer"), addr(t, sender), addr(t, m2Contract), str("native")},
 			i128(big.NewInt(5)))
 		d, _, err := p.Parse(ev)
-		if err != nil || d.UserID != nil || d.Amount.Int64() != 5 {
+		if err != nil || d.MuxID != nil || d.Amount.Int64() != 5 {
 			t.Fatalf("%+v %v", d, err)
 		}
 	})
@@ -95,7 +95,7 @@ func TestParseSynthetic(t *testing.T) {
 			[]xdr.ScVal{sym("transfer"), addr(t, sender), addr(t, m2Contract), str("native")},
 			mapOf("amount", i128(big.NewInt(5)), "to_muxed_id", str("memo")))
 		d, _, err := p.Parse(ev)
-		if err != nil || d.UserID != nil {
+		if err != nil || d.MuxID != nil {
 			t.Fatalf("%+v %v", d, err)
 		}
 	})

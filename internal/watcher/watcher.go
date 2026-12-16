@@ -1,11 +1,12 @@
-// Package watcher follows SAC transfer and mint events into the deposit contract,
-// asks Umbra for a verdict on each deposit, and records it in the ledger.
+// Package watcher follows SAC transfer and mint events into the deposit contract and
+// hands each deposit to the lifecycle. It observes and attributes; it never credits.
 //
-// The ledger records a deposit and moves the cursor in one transaction, and deposits
-// are keyed on (tx_hash, event_index). So the watcher can stop at any point, re-read
-// events it has already seen (after a restart, a rewound cursor, or overlapping pages),
-// and still credit each deposit exactly once. Stellar has deterministic finality, so
-// there are no reorgs to undo: replays are the only case to handle.
+// The lifecycle records a deposit (detected, then attributed or unattributed) and moves
+// the cursor in one transaction, and deposits are keyed on (tx_hash, event_index). So
+// the watcher can stop at any point, re-read events it has already seen (after a
+// restart, a rewound cursor, or overlapping pages), and each deposit is still recorded,
+// and credited, exactly once. Stellar has deterministic finality, so there are no reorgs
+// to undo: replays are the only case to handle.
 package watcher
 
 import (
@@ -17,27 +18,36 @@ import (
 
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/rpc"
-	"github.com/Fury03/manivard/internal/umbra"
 )
 
-// Watcher credits deposits to one contract.
+// CursorStore keeps the watcher's position.
+type CursorStore interface {
+	Cursor(ctx context.Context) (c ledger.Cursor, ok bool, err error)
+	Advance(ctx context.Context, next ledger.Cursor) error
+}
+
+// Observer records a deposit and moves the cursor in one transaction;
+// *lifecycle.Machine implements it.
+type Observer interface {
+	Observe(ctx context.Context, d ledger.Deposit, next ledger.Cursor) (ledger.Deposit, bool, error)
+}
+
+// Watcher follows deposits to one contract.
 type Watcher struct {
-	Source Source
-	Store  ledger.Store
-	Parser Parser
-	Umbra  umbra.Decider
-	Log    *slog.Logger
+	Source    Source
+	Store     CursorStore
+	Parser    Parser
+	Lifecycle Observer
+	Log       *slog.Logger
 
 	// Start is the ledger to begin at when the store has no cursor.
 	Start uint32
 	// Poll is how long to wait once caught up. Default 2 s.
 	Poll time.Duration
-	// DecideTimeout bounds each Umbra call; on timeout Umbra holds. Default 5 s.
-	DecideTimeout time.Duration
 	// MaxBackoff caps the wait between retries after an error. Default 30 s.
 	MaxBackoff time.Duration
-	// OnRecord, if set, is called after each deposit is recorded (inserted is false
-	// for a replay of a deposit already in the ledger).
+	// OnRecord, if set, is called after each deposit is observed (inserted is false
+	// for a replay of a deposit already recorded).
 	OnRecord func(d ledger.Deposit, inserted bool)
 }
 
@@ -110,7 +120,7 @@ func (w *Watcher) Step(ctx context.Context) (bool, error) {
 }
 
 func (w *Watcher) handle(ctx context.Context, ev rpc.Event, at ledger.Cursor) error {
-	d, a, err := w.Parser.Parse(ev)
+	d, _, err := w.Parser.Parse(ev)
 	if err != nil {
 		if errors.Is(err, ErrNotSAC) {
 			w.Log.Warn("ignoring event from a contract posing as a SAC", "event", ev.ID, "tx", ev.TxHash, "err", err)
@@ -125,33 +135,19 @@ func (w *Watcher) handle(ctx context.Context, ev rpc.Event, at ledger.Cursor) er
 		return nil
 	}
 
-	dctx, cancel := context.WithTimeout(ctx, w.decideTimeout())
-	v := w.Umbra.Decide(dctx, umbra.Input{Asset: a, Amount: d.Amount, UserID: d.UserID})
-	cancel()
-	if len(v.Reasons) == 0 {
-		v = umbra.Verdict{Kind: umbra.Hold, Reasons: []string{"verdict " + string(v.Kind) + " came without reasons"}}
-	}
-	d.Verdict, d.Reasons = v.Kind, v.Reasons
-
-	inserted, err := w.Store.Record(ctx, d, at)
+	stored, inserted, err := w.Lifecycle.Observe(ctx, d, at)
 	if err != nil {
 		return fmt.Errorf("record %s: %w", ev.ID, err)
 	}
 	if inserted {
-		w.Log.Info("deposit", "verdict", d.Verdict, "user", userString(d.UserID), "asset", d.Asset,
-			"amount", d.Amount.String(), "tx", d.TxHash, "reasons", d.Reasons)
+		w.Log.Info("deposit", "id", stored.ID, "state", stored.State, "verdict", stored.Verdict, "mux_id", userString(d.MuxID),
+			"customer", stored.CustomerID, "intent", stored.IntentID, "asset", d.Asset, "amount", d.Amount.String(),
+			"tx", d.TxHash, "reason_codes", stored.ReasonCodes)
 	}
 	if w.OnRecord != nil {
-		w.OnRecord(d, inserted)
+		w.OnRecord(stored, inserted)
 	}
 	return nil
-}
-
-func (w *Watcher) decideTimeout() time.Duration {
-	if w.DecideTimeout <= 0 {
-		return 5 * time.Second
-	}
-	return w.DecideTimeout
 }
 
 func userString(u *uint64) string {

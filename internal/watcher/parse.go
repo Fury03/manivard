@@ -121,7 +121,7 @@ func (p Parser) Parse(ev rpc.Event) (ledger.Deposit, asset.Asset, error) {
 
 	d.TxHash, d.EventIndex, d.EventID, d.Ledger, d.ClosedAt = ev.TxHash, index, ev.ID, ev.Ledger, closed.UTC()
 	d.Contract, d.Asset, d.AssetContract = p.Contract, a.String(), sac
-	d.UserID, d.Amount = userID, amount
+	d.MuxID, d.Amount = userID, amount
 	return d, a, nil
 }
 

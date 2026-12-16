@@ -13,6 +13,7 @@ import (
 	"github.com/stellar/go-stellar-sdk/xdr"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/ledger/ledgertest"
 	"github.com/Fury03/manivard/internal/rpc"
@@ -55,20 +56,36 @@ func (c *chain) Fetch(_ context.Context, from ledger.Cursor) (Page, error) {
 	return page, nil
 }
 
-// crashingStore fails every Record after the first n, like a process killed mid-page.
-type crashingStore struct {
-	ledger.Store
+// crashingObserver fails every Observe after the first n, like a process killed
+// mid-page.
+type crashingObserver struct {
+	Observer
 	n int
 }
 
 var errCrash = errors.New("crash")
 
-func (s *crashingStore) Record(ctx context.Context, d ledger.Deposit, next ledger.Cursor) (bool, error) {
+func (s *crashingObserver) Observe(ctx context.Context, d ledger.Deposit, next ledger.Cursor) (ledger.Deposit, bool, error) {
 	if s.n == 0 {
-		return false, errCrash
+		return ledger.Deposit{}, false, errCrash
 	}
 	s.n--
-	return s.Store.Record(ctx, d, next)
+	return s.Observer.Observe(ctx, d, next)
+}
+
+// firstUser is the id NewUser gives first; the test chain pays users firstUser..+3.
+const firstUser = 10001
+
+// openStore returns a store with the four test accounts registered.
+func openStore(t *testing.T, open func(*testing.T) ledger.Store) ledger.Store {
+	t.Helper()
+	st := open(t)
+	for i := 0; i < 4; i++ {
+		if id, err := st.NewUser(context.Background()); err != nil || id != firstUser+uint64(i) {
+			t.Fatalf("new user: %d %v", id, err)
+		}
+	}
+	return st
 }
 
 const demoContract = m2Contract
@@ -78,8 +95,8 @@ var (
 	trap = asset.Asset{Code: "TRAP", Issuer: "GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K"}
 )
 
-// testChain is 30 deposits across 15 ledgers: XLM and USDC to users 1..3, which are
-// credited, and TRAP to user 4, which is held. It also carries a transfer out of the
+// testChain is 30 deposits across 15 ledgers: XLM and USDC to the first three users,
+// which are credited, and TRAP to the fourth, which is held. It also carries a transfer out of the
 // contract and a spoofed "USDC" transfer from a contract that is not the USDC SAC; neither
 // may be credited.
 func testChain(t *testing.T) (events []rpc.Event, want map[string]*big.Int) {
@@ -99,13 +116,13 @@ func testChain(t *testing.T) (events []rpc.Event, want map[string]*big.Int) {
 	for i := 0; i < 15; i++ {
 		l := uint32(1000 + 3*i)
 		tx := fmt.Sprintf("%064x", i+1)
-		a, user, n := xlm, uint64(1+i%3), int64(10_000_000*(i+1))
+		a, user, n := xlm, uint64(firstUser+i%3), int64(10_000_000*(i+1))
 		if i%2 == 1 {
 			a = usdc
 		}
 		events = append(events, transfer(t, l, 0, tx, a, demoContract, user, n))
 		add(user, a, n)
-		events = append(events, transfer(t, l, 1, tx, trap, demoContract, 4, 5))
+		events = append(events, transfer(t, l, 1, tx, trap, demoContract, firstUser+3, 5))
 		if i == 7 {
 			// Money leaving the contract: not a deposit.
 			events = append(events, event(t, l, 2, tx, xlmSAC,
@@ -121,13 +138,18 @@ func testChain(t *testing.T) (events []rpc.Event, want map[string]*big.Int) {
 }
 
 func newWatcher(src Source, st ledger.Store) *Watcher {
+	return newWatcherWith(src, st, umbra.New(umbra.Policy{ID: "test", Version: 1, Allow: []asset.Asset{xlm, usdc}}, nil, nil))
+}
+
+func newWatcherWith(src Source, st ledger.Store, u umbra.Decider) *Watcher {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return &Watcher{
-		Source: src,
-		Store:  st,
-		Parser: Parser{Contract: demoContract, Passphrase: testnet},
-		Umbra:  umbra.New(umbra.Policy{Allow: []asset.Asset{xlm, usdc}}, nil, nil),
-		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Start:  900,
+		Source:    src,
+		Store:     st,
+		Parser:    Parser{Contract: demoContract, Passphrase: testnet},
+		Lifecycle: &lifecycle.Machine{Store: st, Umbra: u, Log: log},
+		Log:       log,
+		Start:     900,
 	}
 }
 
@@ -164,15 +186,29 @@ func check(t *testing.T, st ledger.Store, want map[string]*big.Int) {
 			t.Fatalf("deposit %s recorded twice", k)
 		}
 		seen[k] = true
-		if d.Asset == trap.String() && d.Verdict != umbra.Hold {
-			t.Errorf("TRAP deposit %s got %s, want hold", k, d.Verdict)
+		if d.Asset == trap.String() && (d.Verdict != umbra.Hold || d.State != lifecycle.Held) {
+			t.Errorf("TRAP deposit %s got %s %s, want held", k, d.Verdict, d.State)
+		}
+		if d.Asset != trap.String() && d.State != lifecycle.Credited {
+			t.Errorf("deposit %s is %s, want credited", k, d.State)
 		}
 	}
-	for user := uint64(1); user <= 4; user++ {
+	entries, err := st.Entries(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 30 {
+		t.Errorf("%d journal entries, want one per deposit (30)", len(entries))
+	}
+	for user := uint64(firstUser); user < firstUser+4; user++ {
+		bal, err := st.Balances(ctx, fmt.Sprint(user))
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, a := range []asset.Asset{xlm, usdc, trap} {
-			got, err := st.Balance(ctx, user, a.String())
-			if err != nil {
-				t.Fatal(err)
+			got := bal[a.String()]
+			if got == nil {
+				got = new(big.Int)
 			}
 			w := want[fmt.Sprintf("%d/%s", user, a)]
 			if w == nil {
@@ -189,7 +225,7 @@ func TestWatcherCreditsEachDepositOnce(t *testing.T) {
 	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
 			events, want := testChain(t)
-			st := open(t)
+			st := openStore(t, open)
 			drain(t, newWatcher(&chain{events: events, limit: 4}, st))
 			check(t, st, want)
 		})
@@ -201,7 +237,7 @@ func TestWatcherDuplicateDelivery(t *testing.T) {
 	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
 			events, want := testChain(t)
-			st := open(t)
+			st := openStore(t, open)
 			drain(t, newWatcher(&chain{events: events, limit: 5, overlap: 3}, st))
 			check(t, st, want)
 
@@ -219,9 +255,10 @@ func TestWatcherRestartAfterCrash(t *testing.T) {
 	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
 			events, want := testChain(t)
-			st := open(t)
+			st := openStore(t, open)
 			for _, n := range []int{3, 0, 7, 11} {
-				w := newWatcher(&chain{events: events, limit: 6}, &crashingStore{Store: st, n: n})
+				w := newWatcher(&chain{events: events, limit: 6}, st)
+				w.Lifecycle = &crashingObserver{Observer: w.Lifecycle, n: n}
 				for {
 					caughtUp, err := w.Step(context.Background())
 					if errors.Is(err, errCrash) {
@@ -247,7 +284,7 @@ func TestWatcherRewind(t *testing.T) {
 	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
 			events, want := testChain(t)
-			st := open(t)
+			st := openStore(t, open)
 			drain(t, newWatcher(&chain{events: events, limit: 7}, st))
 			check(t, st, want)
 
@@ -281,21 +318,21 @@ func TestWatcherRewind(t *testing.T) {
 // An Umbra that answers without reasons is overruled to hold.
 type silentUmbra struct{}
 
-func (silentUmbra) Decide(context.Context, umbra.Input) umbra.Verdict {
-	return umbra.Verdict{Kind: umbra.Credit}
+func (silentUmbra) Decide(context.Context, umbra.Input) umbra.Decision {
+	return umbra.Decision{Verdict: umbra.Verdict{Kind: umbra.Credit}}
 }
 
 func TestWatcherHoldsVerdictWithoutReasons(t *testing.T) {
-	st := ledger.NewMemory()
-	w := newWatcher(&chain{events: []rpc.Event{transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), xlm, demoContract, 1, 5)}, limit: 5}, st)
-	w.Umbra = silentUmbra{}
+	st := openStore(t, func(*testing.T) ledger.Store { return ledger.NewMemory() })
+	w := newWatcherWith(&chain{events: []rpc.Event{transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), xlm, demoContract, firstUser, 5)}, limit: 5},
+		st, silentUmbra{})
 	drain(t, w)
 	ds, _ := st.Deposits(context.Background())
-	if len(ds) != 1 || ds[0].Verdict != umbra.Hold || len(ds[0].Reasons) == 0 {
+	if len(ds) != 1 || ds[0].Verdict != umbra.Hold || len(ds[0].Reasons) == 0 || ds[0].State != lifecycle.Held {
 		t.Fatalf("got %+v, want one hold with a reason", ds)
 	}
-	if b, _ := st.Balance(context.Background(), 1, "native"); b.Sign() != 0 {
-		t.Fatalf("balance %s, want 0", b)
+	if b, _ := st.Balances(context.Background(), fmt.Sprint(firstUser)); b["native"] != nil {
+		t.Fatalf("balance %s, want none", b["native"])
 	}
 }
 
@@ -323,26 +360,25 @@ func (s *scanned) Fetch(context.Context, ledger.Cursor) (Page, error) {
 func TestWatcherHoldsWhenAssayIsDown(t *testing.T) {
 	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
-			st := open(t)
+			st := openStore(t, open)
 			gold := asset.Asset{Code: "GOLD", Issuer: sender}
-			w := newWatcher(&chain{events: []rpc.Event{
-				transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), gold, demoContract, 1, 5),
-				transfer(t, 1000, 1, fmt.Sprintf("%064x", 1), usdc, demoContract, 1, 7),
-			}, limit: 5}, st)
-			w.Umbra = umbra.New(umbra.Policy{Allow: []asset.Asset{usdc}}, assayclient.New("http://127.0.0.1:1", nil), nil)
+			w := newWatcherWith(&chain{events: []rpc.Event{
+				transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), gold, demoContract, firstUser, 5),
+				transfer(t, 1000, 1, fmt.Sprintf("%064x", 1), usdc, demoContract, firstUser, 7),
+			}, limit: 5}, st, umbra.New(umbra.Policy{Allow: []asset.Asset{usdc}}, assayclient.New("http://127.0.0.1:1", nil), nil))
 			drain(t, w)
 			ds, err := st.Deposits(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(ds) != 2 || ds[0].Verdict != umbra.Hold || !strings.Contains(ds[0].Reasons[0], "Assay could not check") {
+			if len(ds) != 2 || ds[0].Verdict != umbra.Hold || !strings.Contains(ds[0].Reasons[0], "could not read Assay's report") {
 				t.Fatalf("GOLD deposit: %+v", ds)
 			}
 			if ds[1].Verdict != umbra.Credit {
 				t.Fatalf("allow-listed USDC should still credit with Assay down: %+v", ds[1])
 			}
-			if b, _ := st.Balance(context.Background(), 1, gold.String()); b.Sign() != 0 {
-				t.Fatalf("GOLD balance %s, want 0", b)
+			if b, _ := st.Balances(context.Background(), fmt.Sprint(firstUser)); b[gold.String()] != nil || b[usdc.String()].Int64() != 7 {
+				t.Fatalf("balances %v, want 7 USDC and no GOLD", b)
 			}
 		})
 	}
