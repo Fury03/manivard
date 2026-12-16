@@ -56,14 +56,14 @@ docker-compose.yml        manivardd + postgres + assay + web
 ## Commands
 
 ```bash
-docker compose up                 # the whole stack, the one command judges run
 go test ./...                     # Go tests (unit + replay tests)
 go vet ./... && staticcheck ./...
-cd contracts/deposit && cargo test && cargo clippy -- -D warnings
-cd contracts/deposit && cargo fuzz run sweep_refund -- -max_total_time=600
-stellar contract build            # build the wasm
-scripts/deploy-testnet.sh         # deploy and print contract ids
-scripts/seed-demo.sh              # recreate demo users, fund them, create the trap asset
+cd contracts/deposit && cargo test && cargo clippy --all-targets -- -D warnings
+cd contracts/deposit && cargo +nightly fuzz run sweep_refund -- -max_total_time=600
+cd contracts/deposit && stellar contract build   # build the wasm (plain cargo build refuses)
+scripts/deploy-testnet.sh         # deploy, allow-list XLM and USDC, print the contract id
+go run ./cmd/waddr <C...> <id>    # a user's W... address
+# Not built yet: docker compose up (M7), scripts/seed-demo.sh (M7)
 ```
 
 Fill in real commands here as soon as they exist; this file must not describe commands that do not work.
