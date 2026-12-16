@@ -11,4 +11,17 @@ Third-party code shipped with the demo exchange UI. Both files are built by `scr
   mixed into the MIT bundle; it is offered under GPL-3.0. Licence texts:
   `static/vendor/stellar-wallets-kit-lobstr.LICENSES.txt`.
 
-No fonts, photos or icons are downloaded into this repo. The favicon (`static/favicon.svg`) was drawn for Manivard.
+## Fonts (self-hosted, latin subset, woff2, from the @fontsource npm packages)
+
+- **Geist** (400, 600) and **Geist Mono** (400), (C) 2023 Vercel, in collaboration with basement.studio, SIL Open Font
+  License 1.1. Licence: `static/fonts/LICENSE-Geist.txt`. Used for text, numbers, addresses and hashes.
+- **Instrument Serif** (400), (C) 2022 The Instrument Serif Project Authors, SIL Open Font License 1.1. Licence:
+  `static/fonts/LICENSE-InstrumentSerif.txt`. Used for page titles only.
+
+## Icons
+
+- **Lucide** (lucide-static), ISC licence, (C) 2026 Lucide Icons and Contributors: the ten glyphs in
+  `static/js/lib.js` (arrow-down-to-line, file-text, webhook, refresh-cw, wallet, copy, check, external-link, x,
+  chevron-left), inlined as SVG paths. Licence: `static/LICENSE-Lucide.txt`.
+
+The favicon (`static/favicon.svg`) was drawn for Manivard. No photos are used.
