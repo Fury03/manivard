@@ -48,8 +48,13 @@ After both transfers, `balance` on the contract returns `100000000` for the XLM 
 
 ## Not done yet
 
-- Sending from a wallet through Stellar Wallets Kit: not tried, so which wallets can pay a `W...` address is still
-  unknown.
+- Sending from a wallet through Stellar Wallets Kit: the demo page does not ask the wallet to understand `W...`.
+  `manivardd` builds and simulates the SAC `transfer` to the muxed contract address, and the wallet only signs a
+  ready-made Soroban transaction. So any wallet the kit supports that signs Soroban transactions should work.
+  Tried on Dec 16 with the kit's real wallet list and Hana module, with the extension itself replaced by a
+  stand-in that signs with the Stellar CLI (README, "Demo exchange", txs `32cdd0df…` and `c034376e…`). Not yet
+  tried: a real Varial, Albedo, Rabet or Hana install, and whether a wallet that builds the payment itself can type
+  a `W...` destination.
 - Sozu faucet USDC issuer: Circle's testnet issuer, confirmed on-chain on Dec 16. One claim with
   `npx @sozu/faucet@0.2.0 claim GAG5TPMUQZDZBI67LDYKXPAAWRGQNKI5IIRKPYFSJTWC3QCKDZZNLXZP` (the demo treasury) sent
   100 USDC in tx

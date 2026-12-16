@@ -35,13 +35,14 @@ Not done, next in order:
    `MANIVARD_ASSAY_URL` set, record that tx too, and note in `docs/prior-work.md` that Assay's testnet support was
    added during the hackathon.
    M5 in progress: deposit page (address, copy, QR, balances, live deposits over SSE), operator view with a refund
-   command per row, loading, empty and error states. Still to do: Stellar Wallets Kit button, prefilled `TRAP`
-   send, the full QA checklist (Lighthouse, keyboard, dark mode) and the three-minute stranger test.
+   command per row, loading, empty and error states, a Stellar Wallets Kit send (server builds, wallet signs) and
+   one-click `TRAP` and look-alike USDC sends. Still to do: a send from a real wallet extension, the full QA
+   checklist (Lighthouse, keyboard, dark mode) and the three-minute stranger test.
    `deposit_ref` for refunds is `sha256(tx hash || event index as 4
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
    Assay's live attestations are months old and USDC and XLM have none.
-3. Rest of M1: try a wallet send through Stellar Wallets Kit. The Sozu faucet pays Circle's testnet USDC (tx
+3. Rest of M1: a send from a real wallet extension (the kit path works with a stand-in signer). The Sozu faucet pays Circle's testnet USDC (tx
    `20b109bf…`, `docs/m1-spike.md`), which Umbra credits.
 4. Rest of M0: check `/anti-ai-frontend-ui` loads in a new session; search the DoraHacks Builds tab for prior work.
 

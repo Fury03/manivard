@@ -80,7 +80,8 @@ go run ./cmd/manivardd
 Optional: `MANIVARD_RPC_URL` (default `https://soroban-testnet.stellar.org`), `MANIVARD_NETWORK_PASSPHRASE` (default
 testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor; default the latest ledger, so no
 backfill), `MANIVARD_ALLOW` (comma-separated `native` or `CODE:ISSUER`; default XLM and Circle's testnet USDC),
-`MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held) and `MANIVARD_HORIZON_URL`
+`MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
+(see "Demo exchange") and `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip).
 
 How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
@@ -105,7 +106,8 @@ plain HTML, CSS and JavaScript from `web/`, built into the binary with `go:embed
 
 - `/`: open a demo account (numbered from 10001) or go to an existing one.
 - `/u/{id}`: the account's `W...` deposit address with a copy button and a QR code, balances, every deposit with
-  Umbra's verdict and reason and a stellar.expert link, and copyable Stellar CLI commands that send 1 USDC or 5 XLM.
+  Umbra's verdict and reason and a stellar.expert link, a form to pay from a browser wallet, buttons that send
+  assets Umbra refuses, and copyable Stellar CLI commands that send 1 USDC or 5 XLM.
 - `/ops`: held and quarantined deposits, newest first, each with the `refund` contract call to run with the admin key.
 
 New deposits appear without a reload: the page listens on `/api/events` (Server-Sent Events). On Dec 16, account
@@ -113,9 +115,34 @@ New deposits appear without a reload: the page listens on `/api/events` (Server-
 [`f3381865…74b2`](https://stellar.expert/explorer/testnet/tx/f338186545a15eec45b3d8eba20de8775ebd3e1f36386258d812a296638374b2)
 and the row appeared 8 ms after the Stellar CLI reported the transaction confirmed (measured with Playwright).
 
-Not built yet: a Stellar Wallets Kit button to pay from a browser wallet, a prefilled `TRAP` send, and the Refund
-and Sweep buttons (M6). The JSON API behind the pages is `GET /api/config`, `POST /api/users`, `GET /api/users/{id}`,
-`GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`) and `GET /api/qr?data=`.
+**Paying from a browser wallet.** The deposit page has an asset and amount form that opens Stellar Wallets Kit
+2.8.0 with Varial (formerly Freighter), Albedo, Rabet and Hana. A wallet does not need to understand `W...`
+addresses: `manivardd` builds the SAC `transfer` to the muxed contract address, simulates it, and returns the
+unsigned transaction (`POST /api/pay/build`). The wallet only signs it, and `manivardd` relays it
+(`POST /api/pay/submit`). The relay accepts nothing but one transfer of an allow-listed asset to a `W...` address of
+this contract (`pay.Check`, tested in `TestCheckRefuses`). On Dec 16 this path sent
+[5 XLM](https://stellar.expert/explorer/testnet/tx/32cdd0dfb32e317a30f1f895aaf753b6354e604e41c2bb242865a8e97ff968a4)
+and [1 USDC](https://stellar.expert/explorer/testnet/tx/c034376ee3b849c1ffef1aaddf6345a4fb531d50615e38accd7526abb2157118)
+to account 10002; both were credited, and each deposit row appeared about 6 s after the click. In that test the
+page, the kit's wallet list and its Hana module were real; the Hana browser extension was replaced by a stand-in
+that signed with the Stellar CLI, because the test browser has no wallet extension. A send from a real extension
+has not been tried yet.
+
+The kit is built into one file, `web/static/vendor/stellar-wallets-kit.js`, by `scripts/walletkit/build.sh`
+(versions pinned in its `package-lock.json`); the licences of everything in it are in
+`stellar-wallets-kit.LICENSES.txt` next to it. LOBSTR and xBull are left out: LOBSTR's signer library is GPL-3.0,
+and xBull's connector package states no licence.
+
+**Watching Umbra refuse a deposit.** With `MANIVARD_DEMO_ASSETS=TRAP=S...,USDC=S...` (testnet issuer secret seeds,
+kept in `.env`, testnet only), the deposit page shows "Send 5 TRAP" and "Send 5 look-alike USDC". `manivardd` sends
+them from those issuers, so a visitor needs no wallet. On Dec 16 account 10003 received
+[TRAP](https://stellar.expert/explorer/testnet/tx/a92f66af20378d1d7e6f7113b39198ac6f7dd4121ef0771294bf025cd05541fd)
+and [look-alike USDC](https://stellar.expert/explorer/testnet/tx/ab9e1efc4dfe8bd149f2f95b836c2ff9d5227a6169c3cfaaf06922c0a323d6a0);
+both were quarantined with their reasons, about 4 s after the click. Sends are spaced 5 s apart, one at a time.
+
+Not built yet: the Refund and Sweep buttons (M6). The rest of the JSON API is `GET /api/config`,
+`POST /api/users`, `GET /api/users/{id}`, `GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`),
+`POST /api/demo/send` and `GET /api/qr?data=`.
 
 ## Path to production (mainnet)
 
