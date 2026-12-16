@@ -1,0 +1,480 @@
+// Manivard demo exchange. Plain JavaScript, no build step.
+//
+// Everything shown comes from the manivardd API. Asset codes, issuers and Umbra's
+// reasons come from on-chain data anyone can write, so text is only ever set with
+// textContent, never innerHTML.
+"use strict";
+
+const main = document.getElementById("main");
+let config = null;
+let pageGen = 0; // bumps on every navigation so late responses are ignored
+
+// ---------- helpers ----------
+
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+async function api(path, opts) {
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch {
+    throw new Error("The server did not answer. Check that manivardd is running, then retry.");
+  }
+  let body = null;
+  try { body = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok) {
+    const err = new Error((body && body.error) || `The server answered ${res.status}.`);
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+
+function short(s, head = 6, tail = 4) {
+  return s && s.length > head + tail + 1 ? `${s.slice(0, head)}…${s.slice(-tail)}` : s;
+}
+
+const timeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const relFmt = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+function when(iso) {
+  const t = new Date(iso);
+  const secs = Math.round((t - Date.now()) / 1000);
+  const abs = Math.abs(secs);
+  let text;
+  if (abs < 45) text = relFmt.format(secs, "second");
+  else if (abs < 2700) text = relFmt.format(Math.round(secs / 60), "minute");
+  else if (abs < 86400) text = relFmt.format(Math.round(secs / 3600), "hour");
+  else text = timeFmt.format(t);
+  return h("time", { datetime: iso, title: timeFmt.format(t) }, text);
+}
+
+// Refresh relative times once a minute.
+setInterval(() => {
+  for (const t of document.querySelectorAll("time[datetime]")) {
+    t.replaceWith(when(t.getAttribute("datetime")));
+  }
+}, 60000);
+
+function copyButton(text, label = "Copy") {
+  const btn = h("button", { type: "button", class: "btn small" }, label);
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Copied";
+    } catch {
+      btn.textContent = "Select and copy";
+    }
+    setTimeout(() => { btn.textContent = label; }, 2000);
+  });
+  return btn;
+}
+
+function command(text) {
+  return h("div", { class: "cmd" }, h("pre", {}, h("code", {}, text)), copyButton(text));
+}
+
+function errorBox(err, retry) {
+  return h("div", { class: "error-box", role: "alert" },
+    h("p", {}, err.message),
+    retry ? h("button", { type: "button", class: "btn small", onclick: retry }, "Retry") : null);
+}
+
+// Shows "Loading…" only if loading takes longer than 200 ms, so fast loads do not flicker.
+function loading(container, text) {
+  const timer = setTimeout(() => container.replaceChildren(h("p", { class: "skeleton" }, text)), 200);
+  return () => clearTimeout(timer);
+}
+
+function assetCell(a) {
+  return [a.code, a.issuer ? h("span", { class: "issuer", title: a.issuer }, short(a.issuer)) : null];
+}
+
+const verdictWords = {
+  credit: "Credited",
+  hold: "Held",
+  quarantine: "Quarantined",
+  refund: "Refunded",
+};
+
+function verdictCell(v) {
+  return h("span", { class: `verdict verdict-${v}` }, verdictWords[v] || v);
+}
+
+function txLink(d) {
+  return h("a", { href: d.tx_url, class: "mono nowrap", rel: "noopener", target: "_blank" }, short(d.tx_hash, 8, 4));
+}
+
+function explorer(kind, id) {
+  return `https://stellar.expert/explorer/${config.network}/${kind}/${id}`;
+}
+
+// ---------- live events ----------
+
+const live = { source: null, handlers: new Set(), state: "connecting" };
+
+function connectLive() {
+  if (!("EventSource" in window)) return;
+  const es = new EventSource("/api/events");
+  live.source = es;
+  es.addEventListener("open", () => {
+    const wasDown = live.state === "down";
+    setLive("up");
+    if (wasDown) route(); // reload what the page shows; events may have been missed
+  });
+  es.addEventListener("error", () => setLive("down"));
+  es.addEventListener("deposit", (e) => {
+    let d;
+    try { d = JSON.parse(e.data); } catch { return; }
+    for (const fn of live.handlers) fn(d);
+  });
+}
+
+function setLive(state) {
+  live.state = state;
+  for (const el of document.querySelectorAll("[data-live]")) {
+    el.textContent = state === "up" ? "Updates live" : state === "down" ? "Reconnecting to live updates…" : "";
+  }
+}
+
+function liveLabel() {
+  const el = h("span", { class: "live", "data-live": true, "aria-live": "polite" });
+  el.textContent = live.state === "up" ? "Updates live" : "";
+  return el;
+}
+
+// ---------- pages ----------
+
+function setNav(which) {
+  for (const a of document.querySelectorAll("[data-nav]")) {
+    if (a.dataset.nav === which) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+}
+
+function home(gen) {
+  setNav("account");
+  document.title = "Manivard demo exchange";
+  const saved = localStorage.getItem("manivard.account");
+  const openBtn = h("button", { type: "button", class: "btn primary" }, "Open a demo account");
+  const openErr = h("div");
+  openBtn.addEventListener("click", async () => {
+    openBtn.disabled = true;
+    openErr.replaceChildren();
+    try {
+      const u = await api("/api/users", { method: "POST" });
+      localStorage.setItem("manivard.account", u.id);
+      go(`/u/${u.id}`);
+    } catch (err) {
+      openErr.replaceChildren(errorBox(err));
+      openBtn.disabled = false;
+    }
+  });
+
+  const input = h("input", { type: "text", id: "acct", inputmode: "numeric", autocomplete: "off", value: saved || "" });
+  const fieldErr = h("p", { class: "field-error", id: "acct-error", hidden: true });
+  const form = h("form", { class: "inline", novalidate: true },
+    h("div", {}, h("label", { for: "acct" }, "Account number"), input),
+    h("button", { type: "submit", class: "btn" }, "Open"));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!/^\d+$/.test(v)) {
+      fieldErr.textContent = "An account number is digits only, such as 10001.";
+      fieldErr.hidden = false;
+      input.setAttribute("aria-describedby", "acct-error");
+      return;
+    }
+    go(`/u/${v}`);
+  });
+
+  const allow = config.allow.map((a) => a.issuer ? `${a.code} from ${short(a.issuer)}` : a.code).join(" and ");
+
+  main.replaceChildren(
+    h("div", { class: "page-head" },
+      h("h1", {}, "A Stellar deposit address for every account"),
+      h("p", { class: "lede" },
+        "This demo exchange runs on Stellar testnet. Each account gets its own W… address, so a deposit needs no memo. ",
+        "Send testnet funds to it and the deposit shows up here a few seconds after its ledger closes.")),
+    h("div", { class: "grid" },
+      h("section", { class: "panel", "aria-labelledby": "open-h" },
+        h("h2", { id: "open-h" }, "Start"),
+        h("div", { class: "actions" }, openBtn),
+        openErr,
+        h("p", { class: "step" }, "Or go back to an account you opened before"),
+        form, fieldErr),
+      h("section", { class: "panel", "aria-labelledby": "rules-h" },
+        h("h2", { id: "rules-h" }, "What Umbra does with a deposit"),
+        h("table", {},
+          h("tbody", {},
+            h("tr", {}, h("td", {}, verdictCell("credit")), h("td", {}, `${allow}.`)),
+            h("tr", {}, h("td", {}, verdictCell("quarantine")),
+              h("td", {}, "A USDC from any other issuer, or any asset whose issuer can claw it back or freeze it.")),
+            h("tr", {}, h("td", {}, verdictCell("hold")),
+              h("td", {}, "Anything Umbra cannot check. It never credits what it cannot check."))))),
+    ),
+  );
+}
+
+function sendPanel(user) {
+  const xlm = config.allow.find((a) => a.id === "native");
+  const usdc = config.allow.find((a) => a.code === "USDC");
+  const cmd = (sac, amount) =>
+    `stellar contract invoke --network testnet --source YOUR_KEY --id ${sac} -- \\\n  transfer --from YOUR_KEY --to ${user.address} --amount ${amount}`;
+  return h("section", { class: "panel", "aria-labelledby": "send-h" },
+    h("div", { class: "head" }, h("h2", { id: "send-h" }, "Send test funds")),
+    h("p", { class: "lede" },
+      "Any testnet wallet or the Stellar CLI can pay this address. ",
+      "For a funded testnet account, use ",
+      h("a", { href: "https://lab.stellar.org/account/fund", rel: "noopener", target: "_blank" }, "Stellar Lab"),
+      " for XLM, or the ",
+      h("a", { href: "https://faucet.sozu.capital/", rel: "noopener", target: "_blank" }, "Sozu faucet"),
+      " for USDC.",
+      usdc ? ` Umbra credits USDC only from issuer ${short(usdc.issuer)}; the faucet says it hands out Circle's testnet USDC, which is that issuer.` : ""),
+    usdc ? [h("p", { class: "step" }, "1 USDC with the Stellar CLI"), command(cmd(usdc.sac, 10000000))] : null,
+    xlm ? [h("p", { class: "step" }, "5 XLM with the Stellar CLI"), command(cmd(xlm.sac, 50000000))] : null,
+    h("p", { class: "notice" }, "YOUR_KEY is the name of a key in your stellar keys store. Amounts are in stroops: 10,000,000 is 1 unit."));
+}
+
+function activityTable(deposits, { showAccount = false, refund = false } = {}) {
+  const head = h("tr", {},
+    h("th", { scope: "col" }, "When"),
+    showAccount ? h("th", { scope: "col" }, "Account") : null,
+    h("th", { scope: "col" }, "Asset"),
+    h("th", { scope: "col", class: "num" }, "Amount"),
+    h("th", { scope: "col" }, "Umbra"),
+    h("th", { scope: "col" }, "Reason"),
+    h("th", { scope: "col" }, "Transaction"),
+    refund ? h("th", { scope: "col" }, "Refund") : null);
+  const body = h("tbody");
+  for (const d of deposits) body.append(activityRow(d, { showAccount, refund }));
+  return h("div", { class: "table-wrap" }, h("table", { class: "stack" }, h("thead", {}, head), body));
+}
+
+function activityRow(d, { showAccount, refund }) {
+  return h("tr", { "data-tx": `${d.tx_hash}/${d.event_index}` },
+    h("td", { class: "nowrap muted", "data-label": "" }, when(d.closed_at)),
+    showAccount ? h("td", { "data-label": "Account" },
+      d.user_id ? h("a", { href: `/u/${d.user_id}` }, d.user_id) : h("span", { class: "muted" }, "none")) : null,
+    h("td", { class: "lead" }, assetCell(d.asset)),
+    h("td", { class: "num", "data-label": "Amount" }, d.display),
+    h("td", {}, verdictCell(d.verdict)),
+    h("td", { class: "reason muted" }, d.reasons.join(" ")),
+    h("td", { "data-label": "Tx" }, txLink(d)),
+    refund ? h("td", {}, refundCommand(d)) : null);
+}
+
+function refundCommand(d) {
+  if (d.verdict === "refund") return h("span", { class: "muted" }, "Refunded");
+  const text = `stellar contract invoke --network testnet --source ADMIN_KEY --id ${config.contract} -- \\\n` +
+    `  refund --asset ${d.asset_contract} --to ${d.from} --amount ${d.amount} \\\n  --deposit_ref ${d.deposit_ref}`;
+  return h("details", {}, h("summary", {}, "Command"), command(text));
+}
+
+async function account(gen, id) {
+  setNav("account");
+  document.title = `Account ${id}, Manivard demo exchange`;
+  const head = h("div", { class: "page-head" }, h("h1", {}, `Account ${id}`), liveLabel());
+  const body = h("div");
+  main.replaceChildren(head, body);
+
+  const stop = loading(body, "Loading the account…");
+  let user;
+  try {
+    user = await api(`/api/users/${encodeURIComponent(id)}`);
+  } catch (err) {
+    stop();
+    if (gen !== pageGen) return;
+    if (err.status === 404) {
+      body.replaceChildren(h("section", { class: "panel" },
+        h("p", { class: "notice" }, err.message + ". "),
+        h("div", { class: "actions" }, h("a", { href: "/", class: "btn" }, "Open a new account"))));
+      return;
+    }
+    body.replaceChildren(errorBox(err, () => route()));
+    return;
+  }
+  stop();
+  if (gen !== pageGen) return;
+  localStorage.setItem("manivard.account", user.id);
+
+  const balances = h("div");
+  const activity = h("div");
+  const announce = h("p", { class: "visually-hidden", "aria-live": "polite" });
+
+  function renderBalances(list) {
+    if (!list.length) {
+      balances.replaceChildren(h("p", { class: "empty" }, "Nothing credited yet. Credited deposits add up here."));
+      return;
+    }
+    balances.replaceChildren(h("div", { class: "table-wrap" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Asset"), h("th", { scope: "col", class: "num" }, "Balance"))),
+      h("tbody", {}, list.map((b) => h("tr", {}, h("td", {}, assetCell(b.asset)), h("td", { class: "num" }, b.display)))))));
+  }
+
+  function renderActivity(list) {
+    if (!list.length) {
+      activity.replaceChildren(h("p", { class: "empty" },
+        "No deposits yet. Send testnet USDC or XLM to the address above; it appears here a few seconds after its ledger closes."));
+      return;
+    }
+    activity.replaceChildren(activityTable(list));
+  }
+
+  renderBalances(user.balances);
+  renderActivity(user.deposits);
+
+  body.replaceChildren(
+    h("div", { class: "grid" },
+      h("section", { class: "panel", "aria-labelledby": "addr-h" },
+        h("div", { class: "head" }, h("h2", { id: "addr-h" }, "Deposit address")),
+        h("div", { class: "address-row" },
+          h("div", {},
+            h("p", { class: "address", id: "address" }, user.address),
+            h("div", { class: "actions" }, copyButton(user.address, "Copy address")),
+            h("dl", { class: "facts" },
+              h("dt", {}, "Network"), h("dd", {}, "Stellar testnet"),
+              h("dt", {}, "Memo"), h("dd", {}, "None needed: the address carries the account number"),
+              h("dt", {}, "Contract"), h("dd", {},
+                h("a", { href: config.contract_url, class: "mono", rel: "noopener", target: "_blank" }, short(config.contract, 8, 4))))),
+          h("img", { class: "qr", src: `/api/qr?data=${encodeURIComponent(user.address)}`, width: 168, height: 168,
+            alt: `QR code of the deposit address ${user.address}` }))),
+      h("section", { class: "panel", "aria-labelledby": "bal-h" },
+        h("div", { class: "head" }, h("h2", { id: "bal-h" }, "Balances")),
+        balances)),
+    h("section", { class: "panel", "aria-labelledby": "act-h" },
+      h("div", { class: "head" }, h("h2", { id: "act-h" }, "Deposits")),
+      activity, announce),
+    sendPanel(user));
+
+  // Live: a new deposit for this account reloads balances and adds the row on top.
+  const onDeposit = async (d) => {
+    if (gen !== pageGen || d.user_id !== user.id) return;
+    try {
+      const fresh = await api(`/api/users/${encodeURIComponent(user.id)}`);
+      if (gen !== pageGen) return;
+      renderBalances(fresh.balances);
+      renderActivity(fresh.deposits);
+      const row = activity.querySelector(`tr[data-tx="${CSS.escape(`${d.tx_hash}/${d.event_index}`)}"]`);
+      if (row) {
+        row.classList.add("new");
+        requestAnimationFrame(() => setTimeout(() => row.classList.add("settled"), 50));
+      }
+      announce.textContent = `New deposit: ${d.display} ${d.asset.code}, ${verdictWords[d.verdict] || d.verdict}.`;
+    } catch { /* the next reconnect reloads the page data */ }
+  };
+  live.handlers.add(onDeposit);
+  cleanup = () => live.handlers.delete(onDeposit);
+}
+
+async function ops(gen) {
+  setNav("ops");
+  document.title = "Operator, Manivard demo exchange";
+  const body = h("div");
+  main.replaceChildren(
+    h("div", { class: "page-head" },
+      h("h1", {}, "Operator"),
+      liveLabel(),
+      h("span", { class: "break", "aria-hidden": "true" }),
+      h("p", { class: "lede" }, "Deposits Umbra did not credit, newest first. Quarantined deposits can be refunded to their sender.")),
+    body);
+
+  const stop = loading(body, "Loading held and quarantined deposits…");
+  let list;
+  try {
+    list = await api("/api/deposits?verdict=hold,quarantine");
+  } catch (err) {
+    stop();
+    if (gen === pageGen) body.replaceChildren(errorBox(err, () => route()));
+    return;
+  }
+  stop();
+  if (gen !== pageGen) return;
+
+  const table = h("div");
+  const render = () => {
+    table.replaceChildren(list.length
+      ? activityTable(list, { showAccount: true, refund: true })
+      : h("p", { class: "empty" }, "Nothing is waiting. Held and quarantined deposits appear here."));
+  };
+  render();
+  body.replaceChildren(
+    h("section", { class: "panel", "aria-labelledby": "q-h" },
+      h("div", { class: "head" }, h("h2", { id: "q-h" }, "Held and quarantined")),
+      table,
+      h("p", { class: "notice" },
+        "Refunding from this page is not connected yet. Each row has the exact contract call to run with the admin key; ",
+        "the contract refuses a second refund of the same deposit.")),
+    h("section", { class: "panel", "aria-labelledby": "c-h" },
+      h("div", { class: "head" }, h("h2", { id: "c-h" }, "Deposit contract")),
+      h("p", { class: "notice" },
+        h("a", { href: config.contract_url, class: "mono", rel: "noopener", target: "_blank" }, config.contract),
+        ". Its sweep moves allow-listed assets to the treasury and refuses the rest. Sweeping from this page is not connected yet.")));
+
+  const onDeposit = (d) => {
+    if (gen !== pageGen || (d.verdict !== "hold" && d.verdict !== "quarantine")) return;
+    list.unshift(d);
+    render();
+  };
+  live.handlers.add(onDeposit);
+  cleanup = () => live.handlers.delete(onDeposit);
+}
+
+// ---------- routing ----------
+
+let cleanup = null;
+
+function route() {
+  if (cleanup) { cleanup(); cleanup = null; }
+  const gen = ++pageGen;
+  const path = location.pathname;
+  let m;
+  if (path === "/ops") return ops(gen);
+  if ((m = path.match(/^\/u\/([^/]+)$/))) return account(gen, decodeURIComponent(m[1]));
+  return home(gen);
+}
+
+function go(path) {
+  history.pushState(null, "", path);
+  route();
+  main.focus();
+}
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a");
+  if (!a || a.target || a.origin !== location.origin || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  if (a.pathname === "/" || a.pathname === "/ops" || /^\/u\/[^/]+$/.test(a.pathname)) {
+    e.preventDefault();
+    go(a.pathname);
+  }
+});
+window.addEventListener("popstate", route);
+
+(async function start() {
+  try {
+    config = await api("/api/config");
+  } catch (err) {
+    main.replaceChildren(errorBox(err, () => location.reload()));
+    return;
+  }
+  document.getElementById("network").textContent = `Stellar ${config.network}`;
+  document.getElementById("foot").replaceChildren(h("div", { class: "inner" },
+    h("span", {}, "Manivard demo exchange on Stellar testnet. No real money."),
+    h("span", {}, "Deposit contract ",
+      h("a", { href: config.contract_url, class: "mono", rel: "noopener", target: "_blank" }, short(config.contract, 8, 4)))));
+  connectLive();
+  route();
+})();
