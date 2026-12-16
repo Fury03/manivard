@@ -1,12 +1,14 @@
 # Credits
 
-Third-party code shipped with the demo exchange UI.
+Third-party code shipped with the demo exchange UI. Both files are built by `scripts/walletkit/build.sh`.
 
 - **Stellar Wallets Kit** 2.8.0, MIT, Creit Technologies LLP (https://github.com/Creit-Tech/Stellar-Wallets-Kit).
-  Built into `static/vendor/stellar-wallets-kit.js` by `scripts/walletkit/build.sh` with the Varial, Albedo, Rabet
-  and Hana modules. The bundle also contains @albedo-link/intent (MIT), @stellar/freighter-api (Apache-2.0),
-  preact, @preact/signals, @twind/* and style-vendorizer (MIT), and htm (Apache-2.0). Full licence texts:
-  `static/vendor/stellar-wallets-kit.LICENSES.txt`.
-- The wallet list loads each wallet's icon from `stellar.creit.tech` at run time, as the kit does by default.
+  `static/vendor/stellar-wallets-kit.js` holds the kit with its Varial (Freighter), Albedo, Rabet and Hana modules,
+  and contains @albedo-link/intent (MIT), @stellar/freighter-api (Apache-2.0), preact, @preact/signals, @twind/*
+  and style-vendorizer (MIT), and htm (Apache-2.0). Licence texts: `static/vendor/stellar-wallets-kit.LICENSES.txt`.
+- **LOBSTR module**: `static/vendor/stellar-wallets-kit-lobstr.js` holds the kit's LOBSTR module and
+  @lobstrco/signer-extension-api 2.0.0, which is **GPL-3.0**. It is a separate file so that the GPL code is not
+  mixed into the MIT bundle; it is offered under GPL-3.0. Licence texts:
+  `static/vendor/stellar-wallets-kit-lobstr.LICENSES.txt`.
 
-No fonts, photos or icons are downloaded into this repo.
+No fonts, photos or icons are downloaded into this repo. The favicon (`static/favicon.svg`) was drawn for Manivard.

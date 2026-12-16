@@ -108,7 +108,7 @@ SOFTWARE.
 @stellar/freighter-api 6.0.0 (Apache-2.0)
 ==============================================================================
 
-@stellar/freighter-api declares "Apache-2.0" in its package.json and ships no licence file. The standard Apache License 2.0 text follows.
+@stellar/freighter-api declares "Apache-2.0" in its package.json and ships no licence file. The standard Apache-2.0 text follows.
 
 
                                  Apache License

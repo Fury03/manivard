@@ -1,8 +1,8 @@
 // The parts of Stellar Wallets Kit the demo exchange uses, bundled into one ES module
 // by scripts/walletkit/build.sh. The page itself has no build step.
 //
-// Left out on purpose: LOBSTR, whose signer API is GPL-3.0, and xBull, whose connector
-// package states no licence; Manivard is MIT and ships this bundle in the repo.
+// LOBSTR is built into its own file (entry-lobstr.js) because its signer library is GPL-3.0.
+// Left out: xBull, whose connector package states no licence.
 export { StellarWalletsKit, Networks, KitEventType } from "@creit.tech/stellar-wallets-kit";
 export { VarialModule } from "@creit.tech/stellar-wallets-kit/modules/freighter";
 export { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";

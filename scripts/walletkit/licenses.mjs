@@ -10,7 +10,8 @@ for (const f of Object.keys(inputs)) {
   const m = f.match(/node_modules\/((@[^/]+\/)?[^/]+)/);
   if (m) pkgs.add(m[1]);
 }
-let text = "Third-party code in stellar-wallets-kit.js, built by scripts/walletkit/build.sh.\n";
+const bundle = process.argv[5] || "stellar-wallets-kit.js";
+let text = `Third-party code in ${bundle}, built by scripts/walletkit/build.sh.\n`;
 for (const p of [...pkgs].sort()) {
   const dir = join("node_modules", p);
   const pj = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -20,9 +21,10 @@ for (const p of [...pkgs].sort()) {
   if (!body && p === "@creit.tech/stellar-wallets-kit") body = readFileSync(kitLicense, "utf8");
   // A package that declares a standard licence in package.json but ships no file: the
   // standard text, with a note saying where the licence is declared.
-  if (!body && pj.license === "Apache-2.0") {
-    body = `${p} declares "Apache-2.0" in its package.json and ships no licence file. ` +
-      `The standard Apache License 2.0 text follows.\n\n` + readFileSync("licenses/Apache-2.0.txt", "utf8");
+  const standard = { "Apache-2.0": "licenses/Apache-2.0.txt", "GPL-3.0": "licenses/GPL-3.0.txt" };
+  if (!body && standard[pj.license]) {
+    body = `${p} declares "${pj.license}" in its package.json and ships no licence file. ` +
+      `The standard ${pj.license} text follows.\n\n` + readFileSync(standard[pj.license], "utf8");
   }
   if (!body) throw new Error(`${p}: no licence file; check its licence before bundling it`);
   text += `\n${"=".repeat(78)}\n${p} ${pj.version} (${pj.license})\n${"=".repeat(78)}\n\n${body.trim()}\n`;
