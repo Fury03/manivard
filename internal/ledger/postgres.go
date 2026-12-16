@@ -16,7 +16,13 @@ import (
 )
 
 //go:embed migrations/001_init.sql
-var schema string
+var schemaInit string
+
+//go:embed migrations/002_users.sql
+var schemaUsers string
+
+// schema creates every table; each migration is idempotent.
+var schema = schemaInit + "\n" + schemaUsers
 
 // Postgres is a Store in a Postgres database. Its cursor is kept under name, so one
 // database can serve several watchers.
@@ -206,4 +212,45 @@ func parseInt(s string) (*big.Int, error) {
 		return nil, fmt.Errorf("not an integer: %q", s)
 	}
 	return n, nil
+}
+
+// NewUser implements Store.
+func (p *Postgres) NewUser(ctx context.Context) (uint64, error) {
+	var id string
+	if err := p.pool.QueryRow(ctx, `INSERT INTO users DEFAULT VALUES RETURNING id::text`).Scan(&id); err != nil {
+		return 0, fmt.Errorf("new user: %w", err)
+	}
+	return strconv.ParseUint(id, 10, 64)
+}
+
+// UserExists implements Store.
+func (p *Postgres) UserExists(ctx context.Context, userID uint64) (bool, error) {
+	var ok bool
+	err := p.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1::numeric)`,
+		strconv.FormatUint(userID, 10)).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("read user: %w", err)
+	}
+	return ok, nil
+}
+
+// Balances implements Store.
+func (p *Postgres) Balances(ctx context.Context, userID uint64) (map[string]*big.Int, error) {
+	rows, err := p.pool.Query(ctx, `SELECT asset, amount::text FROM balances WHERE user_id = $1::numeric`,
+		strconv.FormatUint(userID, 10))
+	if err != nil {
+		return nil, fmt.Errorf("list balances: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]*big.Int{}
+	for rows.Next() {
+		var asset, amount string
+		if err := rows.Scan(&asset, &amount); err != nil {
+			return nil, fmt.Errorf("scan balance: %w", err)
+		}
+		if out[asset], err = parseInt(amount); err != nil {
+			return nil, err
+		}
+	}
+	return out, rows.Err()
 }

@@ -98,4 +98,10 @@ type Store interface {
 	Balance(ctx context.Context, userID uint64, asset string) (*big.Int, error)
 	// Deposits returns every recorded deposit, oldest first.
 	Deposits(ctx context.Context) ([]Deposit, error)
+	// Balances returns a user's credited balances, keyed by asset.
+	Balances(ctx context.Context, userID uint64) (map[string]*big.Int, error)
+	// NewUser creates a demo account and returns its id (the mux id of its W... address).
+	NewUser(ctx context.Context) (uint64, error)
+	// UserExists reports whether NewUser created this id.
+	UserExists(ctx context.Context, userID uint64) (bool, error)
 }

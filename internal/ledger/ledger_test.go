@@ -32,6 +32,7 @@ func TestStores(t *testing.T) {
 			t.Run("cursor only moves forward", func(t *testing.T) { testCursor(t, open(t)) })
 			t.Run("round trip", func(t *testing.T) { testRoundTrip(t, open(t)) })
 			t.Run("big amounts", func(t *testing.T) { testBigAmounts(t, open(t)) })
+			t.Run("users and balances", func(t *testing.T) { testUsers(t, open(t)) })
 		})
 	}
 }
@@ -163,5 +164,49 @@ func TestParseEventID(t *testing.T) {
 		if _, _, err := ParseEventID(bad); err == nil {
 			t.Errorf("ParseEventID(%q) accepted", bad)
 		}
+	}
+}
+
+func testUsers(t *testing.T, s Store) {
+	ctx := context.Background()
+	a, err := s.NewUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.NewUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a < 10001 || b <= a {
+		t.Fatalf("ids %d, %d: want increasing from 10001", a, b)
+	}
+	if ok, err := s.UserExists(ctx, a); !ok || err != nil {
+		t.Fatalf("user %d exists: %v %v", a, ok, err)
+	}
+	if ok, _ := s.UserExists(ctx, 3001); ok {
+		t.Fatal("an id NewUser never made exists")
+	}
+	for i, d := range []Deposit{
+		dep("u1", 0, 100, a, 40, umbra.Credit),
+		dep("u2", 0, 101, a, 2, umbra.Credit),
+		dep("u3", 0, 102, a, 9, umbra.Quarantine),
+		dep("u4", 0, 103, b, 5, umbra.Credit),
+	} {
+		if i == 1 {
+			d.Asset = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+		}
+		if _, err := s.Record(ctx, d, cur(d)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Balances(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["native"].Int64() != 40 || got["USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"].Int64() != 2 {
+		t.Fatalf("balances of %d: %v", a, got)
+	}
+	if none, _ := s.Balances(ctx, 999); len(none) != 0 {
+		t.Fatalf("balances of an unknown user: %v", none)
 	}
 }

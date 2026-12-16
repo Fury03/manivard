@@ -17,6 +17,8 @@ type Memory struct {
 	deposits []Deposit
 	seen     map[depositKey]bool
 	balances map[balanceKey]*big.Int
+	users    map[uint64]bool
+	nextUser uint64
 }
 
 type depositKey struct {
@@ -31,7 +33,7 @@ type balanceKey struct {
 
 // NewMemory returns an empty Memory store.
 func NewMemory() *Memory {
-	return &Memory{seen: map[depositKey]bool{}, balances: map[balanceKey]*big.Int{}}
+	return &Memory{seen: map[depositKey]bool{}, balances: map[balanceKey]*big.Int{}, users: map[uint64]bool{}, nextUser: 10001}
 }
 
 // Cursor implements Store.
@@ -104,4 +106,37 @@ func (m *Memory) Deposits(ctx context.Context) ([]Deposit, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.deposits), ctx.Err()
+}
+
+// NewUser implements Store.
+func (m *Memory) NewUser(ctx context.Context) (uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id := m.nextUser
+	m.nextUser++
+	m.users[id] = true
+	return id, nil
+}
+
+// UserExists implements Store.
+func (m *Memory) UserExists(ctx context.Context, userID uint64) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.users[userID], ctx.Err()
+}
+
+// Balances implements Store.
+func (m *Memory) Balances(ctx context.Context, userID uint64) (map[string]*big.Int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]*big.Int{}
+	for k, v := range m.balances {
+		if k.user == userID {
+			out[k.asset] = new(big.Int).Set(v)
+		}
+	}
+	return out, ctx.Err()
 }
