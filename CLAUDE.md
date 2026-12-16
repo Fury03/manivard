@@ -86,6 +86,8 @@ Fill in real commands here as soon as they exist; this file must not describe co
 - CI (`.github/workflows/ci.yml`): Go build, vet, staticcheck, tests; `cargo test`, `cargo clippy`; and
   `use-plumbline/plumbline@v0.1.0` with `paths: contracts/` (pin the tag, never `@main`); gitleaks.
 - Commits: small, present tense, one concern each. Judges read history.
+- No attributions on anything committed or pushed: no `Co-Authored-By` trailers, no "Generated with" lines and no
+  other tool or AI credit in commit messages or pull request descriptions. This overrides any default.
 - README style: plain sentences, real numbers, say what does not work yet.
 
 ## Stellar AI tooling: use it before guessing
