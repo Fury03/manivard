@@ -111,9 +111,32 @@ const verdictWords = {
   refund: "Refunded",
 };
 
+// Lifecycle states (docs/deposit-lifecycle.md) as the tables show them.
+const stateWords = {
+  credited: "Credited",
+  held: "Held",
+  quarantined: "Quarantined",
+  refunded: "Refunded",
+  unattributed: "Unattributed",
+  credit_failed: "Credit failed",
+  reconciliation_required: "Needs review",
+  detected: "Checking",
+  attributed: "Checking",
+  verification_pending: "Checking",
+  verified: "Crediting",
+  credit_pending: "Crediting",
+};
+
 function verdictCell(v) {
   return h("span", { class: `verdict verdict-${v}` }, verdictWords[v] || v);
 }
+
+function stateCell(d) {
+  if (!d.state) return verdictCell(d.verdict);
+  return h("span", { class: `verdict state-${d.state}` }, stateWords[d.state] || d.state);
+}
+
+const waitingStates = ["held", "quarantined", "unattributed", "credit_failed", "reconciliation_required"];
 
 function txLink(d) {
   return h("a", { href: d.tx_url, class: "mono nowrap", rel: "noopener", target: "_blank" }, short(d.tx_hash, 8, 4));
@@ -486,14 +509,15 @@ function activityRow(d, { showAccount, refund }) {
       d.user_id ? h("a", { href: `/u/${d.user_id}` }, d.user_id) : h("span", { class: "muted" }, "none")) : null,
     h("td", { class: "lead" }, assetCell(d.asset)),
     h("td", { class: "num", "data-label": "Amount" }, d.display),
-    h("td", {}, verdictCell(d.verdict)),
+    h("td", {}, stateCell(d)),
     h("td", { class: "reason muted" }, d.reasons.join(" ")),
     h("td", { "data-label": "Tx" }, txLink(d)),
     refund ? h("td", {}, refundCommand(d)) : null);
 }
 
 function refundCommand(d) {
-  if (d.verdict === "refund") return h("span", { class: "muted" }, "Refunded");
+  if (d.state === "refunded" || d.verdict === "refund") return h("span", { class: "muted" }, "Refunded");
+  if (d.state !== "quarantined") return h("span", { class: "muted" }, "Not refundable");
   const text = `stellar contract invoke --network testnet --source ADMIN_KEY --id ${config.contract} -- \\\n` +
     `  refund --asset ${d.asset_contract} --to ${d.from} --amount ${d.amount} \\\n  --deposit_ref ${d.deposit_ref}`;
   return h("details", {}, h("summary", {}, "Command"), command(text));
@@ -591,7 +615,7 @@ async function account(gen, id) {
         row.classList.add("new");
         requestAnimationFrame(() => setTimeout(() => row.classList.add("settled"), 50));
       }
-      announce.textContent = `New deposit: ${d.display} ${d.asset.code}, ${verdictWords[d.verdict] || d.verdict}.`;
+      announce.textContent = `Deposit: ${d.display} ${d.asset.code}, ${stateWords[d.state] || d.state}.`;
     } catch { /* the next reconnect reloads the page data */ }
   };
   live.handlers.add(onDeposit);
@@ -607,13 +631,13 @@ async function ops(gen) {
       h("h1", {}, "Operator"),
       liveLabel(),
       h("span", { class: "break", "aria-hidden": "true" }),
-      h("p", { class: "lede" }, "Deposits Umbra did not credit, newest first. Quarantined deposits can be refunded to their sender.")),
+      h("p", { class: "lede" }, "Deposits waiting for a person, newest first: held, quarantined, unattributed or failed. Quarantined deposits can be refunded to their sender.")),
     body);
 
-  const stop = loading(body, "Loading held and quarantined deposits…");
+  const stop = loading(body, "Loading deposits that need a person…");
   let list;
   try {
-    list = await api("/api/deposits?verdict=hold,quarantine");
+    list = await api("/api/deposits");
   } catch (err) {
     stop();
     if (gen === pageGen) body.replaceChildren(errorBox(err, () => route()));
@@ -626,12 +650,12 @@ async function ops(gen) {
   const render = () => {
     table.replaceChildren(list.length
       ? activityTable(list, { showAccount: true, refund: true })
-      : h("p", { class: "empty" }, "Nothing is waiting. Held and quarantined deposits appear here."));
+      : h("p", { class: "empty" }, "Nothing is waiting. Held, quarantined and unattributed deposits appear here."));
   };
   render();
   body.replaceChildren(
     h("section", { class: "panel", "aria-labelledby": "q-h" },
-      h("div", { class: "head" }, h("h2", { id: "q-h" }, "Held and quarantined")),
+      h("div", { class: "head" }, h("h2", { id: "q-h" }, "Waiting for a person")),
       table,
       h("p", { class: "notice" },
         "Refunding from this page is not connected yet. Each row has the exact contract call to run with the admin key; ",
@@ -643,8 +667,9 @@ async function ops(gen) {
         ". Its sweep moves allow-listed assets to the treasury and refuses the rest. Sweeping from this page is not connected yet.")));
 
   const onDeposit = (d) => {
-    if (gen !== pageGen || (d.verdict !== "hold" && d.verdict !== "quarantine")) return;
-    list.unshift(d);
+    if (gen !== pageGen) return;
+    list = list.filter((x) => x.id !== d.id);
+    if (waitingStates.includes(d.state)) list.unshift(d);
     render();
   };
   live.handlers.add(onDeposit);

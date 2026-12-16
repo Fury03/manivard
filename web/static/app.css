@@ -143,8 +143,8 @@ th:last-child, td:last-child { padding-right: var(--space-5); }
 .nowrap { white-space: nowrap; }
 .reason { max-width: 46ch; overflow-wrap: anywhere; }
 .verdict { font-weight: 600; }
-.verdict-quarantine { color: var(--accent); }
-.verdict-hold { color: var(--muted); }
+.verdict-quarantine, .state-quarantined, .state-credit_failed { color: var(--accent); }
+.verdict-hold, .state-held, .state-unattributed, .state-reconciliation_required { color: var(--muted); }
 tr.new td { background: var(--accent-soft); transition: background-color 2s ease-out; }
 tr.new.settled td { background: transparent; }
 .issuer { color: var(--muted); font-family: var(--font-mono); font-size: 12px; display: block; white-space: nowrap; }
