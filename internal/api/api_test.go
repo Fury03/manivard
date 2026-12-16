@@ -98,7 +98,11 @@ func TestUserFlow(t *testing.T) {
 		t.Fatalf("newest deposit: %+v", d)
 	}
 
+	if !got.Registered {
+		t.Error("an opened account reads as not registered")
+	}
 	getJSON(t, srv.URL+"/api/users/3001", http.StatusNotFound, nil)
+
 	getJSON(t, srv.URL+"/api/users/abc", http.StatusBadRequest, nil)
 
 	var queue []Deposit
@@ -117,6 +121,14 @@ func TestUserFlow(t *testing.T) {
 		cfg.Allow[0].SAC != "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" ||
 		cfg.Allow[1].SAC != "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" {
 		t.Fatalf("config: %+v", cfg)
+	}
+
+	// An id that was never opened but received a deposit shows that deposit, marked.
+	record(t, s, strings.Repeat("d", 64), 3002, "native", 1, umbra.Credit, "native is on the allow list")
+	var stray userResponse
+	getJSON(t, srv.URL+"/api/users/3002", http.StatusOK, &stray)
+	if stray.Registered || len(stray.Deposits) != 1 || stray.Address == "" {
+		t.Fatalf("unregistered id with a deposit: %+v", stray)
 	}
 }
 

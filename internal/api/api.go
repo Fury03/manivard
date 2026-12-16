@@ -205,10 +205,13 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 }
 
 type userResponse struct {
-	ID       string    `json:"id"`
-	Address  string    `json:"address"`
-	Balances []balance `json:"balances"`
-	Deposits []Deposit `json:"deposits"` // newest first
+	ID string `json:"id"`
+	// Registered is false for a W... address that received deposits but was never opened as
+	// an account here (ids used before the accounts table, or sent to by mistake).
+	Registered bool      `json:"registered"`
+	Address    string    `json:"address"`
+	Balances   []balance `json:"balances"`
+	Deposits   []Deposit `json:"deposits"` // newest first
 }
 
 type balance struct {
@@ -228,7 +231,7 @@ func (s *Server) newUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "derive address", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, userResponse{ID: strconv.FormatUint(id, 10), Address: addr,
+	writeJSON(w, http.StatusCreated, userResponse{ID: strconv.FormatUint(id, 10), Registered: true, Address: addr,
 		Balances: []balance{}, Deposits: []Deposit{}})
 }
 
@@ -242,10 +245,6 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 	ok, err := s.Store.UserExists(ctx, id)
 	if err != nil {
 		s.fail(w, r, "read user", err)
-		return
-	}
-	if !ok {
-		writeError(w, http.StatusNotFound, fmt.Sprintf("there is no account %d on this exchange", id))
 		return
 	}
 	addr, err := address.Derive(s.Contract, id)
@@ -263,7 +262,7 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "read deposits", err)
 		return
 	}
-	out := userResponse{ID: strconv.FormatUint(id, 10), Address: addr, Balances: []balance{}, Deposits: []Deposit{}}
+	out := userResponse{ID: strconv.FormatUint(id, 10), Registered: ok, Address: addr, Balances: []balance{}, Deposits: []Deposit{}}
 	for a, amt := range bal {
 		out.Balances = append(out.Balances, balance{Asset: assetOf(a), Amount: amt.String(), Display: Units(amt)})
 	}
@@ -272,6 +271,10 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request) {
 		if d.UserID != nil && *d.UserID == id {
 			out.Deposits = append(out.Deposits, s.depositOf(d))
 		}
+	}
+	if !ok && len(out.Deposits) == 0 {
+		writeError(w, http.StatusNotFound, fmt.Sprintf("there is no account %d on this exchange", id))
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }
