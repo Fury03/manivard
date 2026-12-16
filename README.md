@@ -12,7 +12,8 @@ records each deposit in Postgres and credits it once; and Umbra's rules, which c
 Circle's testnet USDC), quarantine a look-alike `USDC` from another issuer or an asset whose issuer can claw back
 or freeze it (read from Horizon), and hold anything they cannot decide. Does not work yet: Umbra's Assay check on
 testnet assets, because the pinned `assay serve` (`4dd20d342fa6`) scans only mainnet assets; an asset that passes
-the other rules is held until it does. Not built yet: webhooks and the UI. The contract is not audited; see [docs/security.md](docs/security.md).
+the other rules is held until it does. The demo exchange UI (below) shows deposit addresses, balances and Umbra's
+verdicts live; refunding and sweeping from the page are not connected yet, and webhooks are not built. The contract is not audited; see [docs/security.md](docs/security.md).
 
 ## On testnet
 
@@ -96,6 +97,25 @@ does not (it answers "method not found"), so on testnet it runs on `getEvents`.
 that, the deposits in the gap cannot be read from that RPC any more. It logs an error on start when its cursor is
 older than the oldest ledger the RPC keeps; those deposits have to be reconciled from another source, such as a
 history archive or an indexer. That is not built.
+
+## Demo exchange
+
+`manivardd` also serves a small demo exchange on `MANIVARD_HTTP_ADDR` (default `:8080`; `off` turns it off). It is
+plain HTML, CSS and JavaScript from `web/`, built into the binary with `go:embed`.
+
+- `/`: open a demo account (numbered from 10001) or go to an existing one.
+- `/u/{id}`: the account's `W...` deposit address with a copy button and a QR code, balances, every deposit with
+  Umbra's verdict and reason and a stellar.expert link, and copyable Stellar CLI commands that send 1 USDC or 5 XLM.
+- `/ops`: held and quarantined deposits, newest first, each with the `refund` contract call to run with the admin key.
+
+New deposits appear without a reload: the page listens on `/api/events` (Server-Sent Events). On Dec 16, account
+10002 received 2 XLM in tx
+[`f3381865…74b2`](https://stellar.expert/explorer/testnet/tx/f338186545a15eec45b3d8eba20de8775ebd3e1f36386258d812a296638374b2)
+and the row appeared 8 ms after the Stellar CLI reported the transaction confirmed (measured with Playwright).
+
+Not built yet: a Stellar Wallets Kit button to pay from a browser wallet, a prefilled `TRAP` send, and the Refund
+and Sweep buttons (M6). The JSON API behind the pages is `GET /api/config`, `POST /api/users`, `GET /api/users/{id}`,
+`GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`) and `GET /api/qr?data=`.
 
 ## Path to production (mainnet)
 

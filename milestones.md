@@ -33,7 +33,10 @@ Not done, next in order:
    `TRAP` verdict comes from Umbra's own Horizon flag check, because the pinned `assay serve` scans only mainnet.
    When Assay scans testnet: bump the pin, run `assay serve` against testnet Horizon, send `TRAP` with
    `MANIVARD_ASSAY_URL` set, record that tx too, and note in `docs/prior-work.md` that Assay's testnet support was
-   added during the hackathon. Next: M5.
+   added during the hackathon.
+   M5 in progress: deposit page (address, copy, QR, balances, live deposits over SSE), operator view with a refund
+   command per row, loading, empty and error states. Still to do: Stellar Wallets Kit button, prefilled `TRAP`
+   send, the full QA checklist (Lighthouse, keyboard, dark mode) and the three-minute stranger test.
    `deposit_ref` for refunds is `sha256(tx hash || event index as 4
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
@@ -177,7 +180,7 @@ Use the anti-ai-frontend-ui skill for all of this (see `CLAUDE.md`).
 - [ ] A person who has never seen it gets a W- address, sees USDC credit and sees the trap quarantined in under
       three minutes, without help
 - [ ] The skill's QA checklist run; unverified items listed in the PR or commit message
-- [ ] No placeholder text, no invented numbers, explorer links on every tx
+- [x] No placeholder text, no invented numbers, explorer links on every tx
 
 ## M6: Refund, auto-sweep, webhooks, SDK (Dec 23 to Dec 24)
 
