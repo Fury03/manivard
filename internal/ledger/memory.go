@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -310,6 +311,23 @@ func (m *Memory) Intent(ctx context.Context, id string) (intents.Intent, error) 
 		return in, fmt.Errorf("intent %s: %w", id, lifecycle.ErrNotFound)
 	}
 	return cloneIntent(in), ctx.Err()
+}
+
+// Intents implements Store.
+func (m *Memory) Intents(ctx context.Context) ([]intents.Intent, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]intents.Intent, 0, len(m.intents))
+	for _, in := range m.intents {
+		out = append(out, cloneIntent(in))
+	}
+	slices.SortFunc(out, func(a, b intents.Intent) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out, ctx.Err()
 }
 
 // ExpireIntents implements lifecycle.Store.

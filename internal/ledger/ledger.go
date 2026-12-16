@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/cursor"
+	"github.com/Fury03/manivard/internal/deposits/intents"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/umbra"
@@ -81,6 +82,8 @@ type Store interface {
 	NewUser(ctx context.Context) (uint64, error)
 	// UserExists reports whether NewUser created this id.
 	UserExists(ctx context.Context, userID uint64) (bool, error)
+	// Intents returns every payment intent, newest first.
+	Intents(ctx context.Context) ([]intents.Intent, error)
 	// IntentDeposits returns the deposits to an intent's address, oldest first.
 	IntentDeposits(ctx context.Context, intentID string) ([]Deposit, error)
 	// Entries returns the journal entries of a deposit, or all of them for id 0, in order.

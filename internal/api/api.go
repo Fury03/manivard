@@ -62,6 +62,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)
+	mux.HandleFunc("GET /v1/payment-intents", s.listIntents)
 	mux.HandleFunc("GET /v1/payment-intents/{id}", s.getIntent)
 	mux.HandleFunc("GET /v1/deposits/{id}", s.getDeposit)
 	mux.HandleFunc("POST /v1/webhook-subscriptions", s.createSubscription)
@@ -85,6 +86,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /{$}", s.page)
 		mux.HandleFunc("GET /u/{id}", s.page)
 		mux.HandleFunc("GET /ops", s.page)
+		mux.HandleFunc("GET /ops/{path...}", s.page)
 	}
 	return mux
 }
@@ -327,6 +329,7 @@ func (s *Server) deposits(w http.ResponseWriter, r *http.Request) {
 		return want
 	}
 	states, verdicts := list("state"), list("verdict")
+	everything := states["all"]
 	if len(states) == 0 && len(verdicts) == 0 {
 		for _, st := range waiting {
 			states[string(st)] = true
@@ -339,7 +342,7 @@ func (s *Server) deposits(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []Deposit{}
 	for _, d := range slices.Backward(all) {
-		if states[string(d.State)] || verdicts[string(d.Verdict)] {
+		if everything || states[string(d.State)] || verdicts[string(d.Verdict)] {
 			out = append(out, s.depositOf(d))
 		}
 	}

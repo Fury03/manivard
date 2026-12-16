@@ -597,6 +597,24 @@ func (p *Postgres) Intent(ctx context.Context, id string) (intents.Intent, error
 	return in, err
 }
 
+// Intents implements Store.
+func (p *Postgres) Intents(ctx context.Context) ([]intents.Intent, error) {
+	rows, err := p.pool.Query(ctx, `SELECT `+intentCols+` FROM payment_intents ORDER BY created_at DESC, id LIMIT 500`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []intents.Intent
+	for rows.Next() {
+		in, err := scanIntent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
 // ExpireIntents implements lifecycle.Store.
 func (p *Postgres) ExpireIntents(ctx context.Context, now time.Time) ([]intents.Intent, error) {
 	var out []intents.Intent

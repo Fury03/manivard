@@ -98,6 +98,26 @@ func (s *Server) createIntent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, out)
 }
 
+// listIntents is GET /v1/payment-intents: every intent, newest first, with the amount
+// received so far and no deposit list (read one intent for that).
+func (s *Server) listIntents(w http.ResponseWriter, r *http.Request) {
+	all, err := s.Store.Intents(r.Context())
+	if err != nil {
+		s.fail(w, r, "read the payment intents", err)
+		return
+	}
+	out := []Intent{}
+	for _, in := range all {
+		x, err := s.intentOf(in, nil)
+		if err != nil {
+			s.fail(w, r, "derive an intent's address", err)
+			return
+		}
+		out = append(out, x)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"payment_intents": out})
+}
+
 // getIntent is GET /v1/payment-intents/{id}.
 func (s *Server) getIntent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

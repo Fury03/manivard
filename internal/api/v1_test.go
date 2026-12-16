@@ -48,6 +48,14 @@ func TestPaymentIntents(t *testing.T) {
 		t.Fatalf("created %+v", in)
 	}
 
+	var listed struct {
+		Intents []Intent `json:"payment_intents"`
+	}
+	getJSON(t, srv.URL+"/v1/payment-intents", http.StatusOK, &listed)
+	if len(listed.Intents) != 1 || listed.Intents[0].ID != in.ID || listed.Intents[0].Address != in.Address {
+		t.Fatalf("list %+v, want the one intent", listed)
+	}
+
 	for _, bad := range []struct {
 		body string
 		code int
