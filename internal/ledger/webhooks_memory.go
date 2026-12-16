@@ -187,7 +187,7 @@ func (m *Memory) Deliveries(ctx context.Context, f events.Filter) ([]events.Deli
 	var out []events.Delivery
 	for _, d := range m.wh.deliveries {
 		ev := m.events[d.seq-1]
-		if (f.DepositID != 0 && ev.DepositID != f.DepositID) || (f.IntentID != "" && ev.IntentID != f.IntentID) ||
+		if (f.ID != 0 && d.ID != f.ID) || (f.DepositID != 0 && ev.DepositID != f.DepositID) || (f.IntentID != "" && ev.IntentID != f.IntentID) ||
 			(f.SubscriptionID != "" && d.SubscriptionID != f.SubscriptionID) || (f.EventID != "" && d.EventID != f.EventID) ||
 			(f.Status != "" && d.Status != f.Status) {
 			continue

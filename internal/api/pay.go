@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Fury03/manivard/internal/pay"
@@ -95,7 +96,8 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "the request body is not the expected JSON")
+		// The decoder names the field or the syntax error; that is what to fix.
+		writeError(w, http.StatusBadRequest, "the request body is not the expected JSON: "+strings.TrimPrefix(err.Error(), "json: "))
 		return false
 	}
 	return true

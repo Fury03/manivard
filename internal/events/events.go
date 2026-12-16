@@ -150,6 +150,7 @@ type Outcome struct {
 
 // Filter selects deliveries. Zero fields match everything.
 type Filter struct {
+	ID             int64
 	DepositID      int64
 	IntentID       string
 	SubscriptionID string

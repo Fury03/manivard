@@ -299,6 +299,9 @@ func (p *Postgres) Deliveries(ctx context.Context, f events.Filter) ([]events.De
 		args = append(args, v)
 		where = append(where, fmt.Sprintf(cond, len(args)))
 	}
+	if f.ID != 0 {
+		add("d.id = $%d", f.ID)
+	}
 	if f.DepositID != 0 {
 		add("e.deposit_id = $%d", f.DepositID)
 	}

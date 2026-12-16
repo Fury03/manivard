@@ -10,6 +10,7 @@ import (
 	"github.com/Fury03/manivard/internal/address"
 	"github.com/Fury03/manivard/internal/deposits/intents"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
+	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/umbra"
 )
 
@@ -163,10 +164,11 @@ type depositDetail struct {
 	Transitions []transition `json:"transitions"`
 	Decisions   []decision   `json:"decisions"`
 	Entries     []entry      `json:"entries"`
+	Webhooks    []Delivery   `json:"webhooks"`
 }
 
 // getDeposit is GET /v1/deposits/{id}: the deposit, its lifecycle, every decision
-// record with its evidence, and its journal entries.
+// record with its evidence, its journal entries and its webhook deliveries.
 func (s *Server) getDeposit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -183,7 +185,7 @@ func (s *Server) getDeposit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "read the deposit", err)
 		return
 	}
-	out := depositDetail{Deposit: s.depositOf(d), Transitions: []transition{}, Decisions: []decision{}, Entries: []entry{}}
+	out := depositDetail{Deposit: s.depositOf(d), Transitions: []transition{}, Decisions: []decision{}, Entries: []entry{}, Webhooks: []Delivery{}}
 	hist, err := s.Store.Transitions(ctx, id)
 	if err != nil {
 		s.fail(w, r, "read the deposit's history", err)
@@ -212,6 +214,14 @@ func (s *Server) getDeposit(w http.ResponseWriter, r *http.Request) {
 			x.Lines = append(x.Lines, line{Account: l.Account, Side: string(l.Side), Amount: l.Amount.String(), Display: Units(l.Amount)})
 		}
 		out.Entries = append(out.Entries, x)
+	}
+	ds, err := s.Store.Deliveries(ctx, events.Filter{DepositID: id})
+	if err != nil {
+		s.fail(w, r, "read the webhook deliveries", err)
+		return
+	}
+	for _, wd := range ds {
+		out.Webhooks = append(out.Webhooks, deliveryOf(wd))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

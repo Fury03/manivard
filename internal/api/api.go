@@ -1,4 +1,4 @@
-// Package api serves Manivard's HTTP API (/v1: payment intents and deposits), the demo
+// Package api serves Manivard's HTTP API (/v1: payment intents, deposits and webhooks), the demo
 // exchange's JSON API over the ledger, a Server-Sent Events stream of deposits, QR codes
 // for W... addresses, and the web UI.
 package api
@@ -45,6 +45,8 @@ type Server struct {
 	Pay Payer
 	// Demo sends assets Umbra should refuse, on request; nil turns it off.
 	Demo Demoer
+	// WakeDispatcher, if set, starts a webhook round early (after a retry).
+	WakeDispatcher func()
 	// Static is the web UI, served at /.
 	Static fs.FS
 	Log    *slog.Logger
@@ -62,6 +64,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)
 	mux.HandleFunc("GET /v1/payment-intents/{id}", s.getIntent)
 	mux.HandleFunc("GET /v1/deposits/{id}", s.getDeposit)
+	mux.HandleFunc("POST /v1/webhook-subscriptions", s.createSubscription)
+	mux.HandleFunc("GET /v1/webhook-subscriptions", s.listSubscriptions)
+	mux.HandleFunc("GET /v1/webhook-subscriptions/{id}", s.getSubscription)
+	mux.HandleFunc("DELETE /v1/webhook-subscriptions/{id}", s.disableSubscription)
+	mux.HandleFunc("GET /v1/webhook-deliveries", s.listDeliveries)
+	mux.HandleFunc("GET /v1/webhook-deliveries/{id}", s.getDelivery)
+	mux.HandleFunc("POST /v1/webhook-deliveries/{id}/retry", s.retryDelivery)
 	if s.Pay != nil {
 		mux.HandleFunc("POST /api/pay/build", s.payBuild)
 		mux.HandleFunc("POST /api/pay/submit", s.paySubmit)
