@@ -10,6 +10,19 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: manivard
+          POSTGRES_DB: manivard_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U manivard" --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      MANIVARD_TEST_DATABASE_URL: postgres://manivard@localhost:5432/manivard_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -18,8 +31,20 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go install honnef.co/go/tools/cmd/staticcheck@2026.2.2 && staticcheck ./...
-      - run: go test -race -coverprofile=coverage.out ./...
-      - run: go tool cover -func=coverage.out | tail -1
+      - name: Test (memory and Postgres stores)
+        shell: bash
+        run: go test -race -v -coverprofile=coverage.out ./... | tee test.log | grep -E '^(---|ok|FAIL|panic)'
+      - name: Check the replay tests ran against Postgres
+        shell: bash
+        run: |
+          for t in CreditsEachDepositOnce DuplicateDelivery RestartAfterCrash Rewind; do
+            grep -q -- "--- PASS: TestWatcher$t/postgres" test.log || { echo "TestWatcher$t did not pass on Postgres"; exit 1; }
+          done
+      - name: Coverage
+        shell: bash
+        run: |
+          grep -E '^ok .*coverage:' test.log | awk '{print $2, $(NF-2)}'
+          go tool cover -func=coverage.out | tail -1
 
   contract:
     runs-on: ubuntu-latest

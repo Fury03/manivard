@@ -6,9 +6,11 @@ credit, hold, quarantine or refund it based on Assay's asset safety verdict.
 
 *Manivard watches every deposit. Umbra casts out the bad ones.*
 
-Status: early. Working on testnet: `W...` deposit addresses, and a deposit contract whose `sweep` moves clean assets
-to a treasury and refuses the rest, and whose `refund` returns a deposit once. Not built yet: the watcher that credits
-deposits, Umbra's verdicts, webhooks and the UI. The contract is not audited; see [docs/security.md](docs/security.md).
+Status: early. Working on testnet: `W...` deposit addresses; a deposit contract whose `sweep` moves clean assets
+to a treasury and refuses the rest, and whose `refund` returns a deposit once; and `manivardd`, the watcher that
+records each deposit in Postgres and credits it once. Umbra is still a stub: it credits an allow list (XLM and
+Circle's testnet USDC) and holds everything else. Not built yet: Umbra's Assay check, quarantine, webhooks and the
+UI. The contract is not audited; see [docs/security.md](docs/security.md).
 
 ## On testnet
 
@@ -36,8 +38,62 @@ reaches the network. `deposit_ref` is `sha256(tx hash || event index as 4 big-en
 
 Accounts: admin `GB46T7SM…74RJ`, treasury `GAG5TPMU…LXZP`, `TRAP` issuer `GBG7MG3C…6K6K`.
 
+**Watcher (M3):** `manivardd` running against the public testnet RPC, with a fresh Postgres database, on Dec 16:
+
+| Deposit | Tx | Ledger closed | Recorded by `manivardd` | Verdict |
+|---|---|---|---|---|
+| 3 XLM to user 3001's `W...` address | [`7fd4a689…`](https://stellar.expert/explorer/testnet/tx/7fd4a689c33925f5b677cd0f6fc4d6c85cb72070ef9bb9f5cfb241c77e73c1bf) | 08:07:54 UTC | 08:07:54.584 | `credit` (native is on the allow list) |
+| 5 `TRAP` to user 3002's `W...` address | [`8fb0039e…`](https://stellar.expert/explorer/testnet/tx/8fb0039e12bb8edc59c980a90adda4a2102bd1af49562e9c3b4f89ee9f0a2c30) | 08:08:44 UTC | 08:08:45.468 | `hold` (not on the allow list) |
+
+The RPC reports close times to the second, so each deposit was recorded within about 1.5 s of its ledger closing.
+The watcher polls every 2 s once caught up, so expect up to that plus the RPC's own delay. In the same run I
+restarted `manivardd` and then set its cursor back 100 ledgers by hand. It re-read the XLM deposit both times and
+recorded nothing new: one row, one credit.
+
 **M1 spike** (a minimal admin-and-balance contract): `CAFZ5R2R…RFNU`, XLM and USDC deposits to two `W...`
 addresses. Details and hashes in [docs/m1-spike.md](docs/m1-spike.md).
+
+## Running the watcher
+
+```bash
+export DATABASE_URL=postgres://user@localhost:5432/manivard        # tables are created on start
+export MANIVARD_CONTRACT=CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K
+go run ./cmd/manivardd
+```
+
+Optional: `MANIVARD_RPC_URL` (default `https://soroban-testnet.stellar.org`), `MANIVARD_NETWORK_PASSPHRASE` (default
+testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor; default the latest ledger, so no
+backfill) and `MANIVARD_ALLOW` (comma-separated `native` or `CODE:ISSUER`; default XLM and Circle's testnet USDC).
+
+How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
+id from the event's `to_muxed_id`, and accepts an event only from the SAC that the event's asset name derives to, so
+a token contract calling itself `USDC` is ignored. It records each deposit and moves its cursor in one Postgres
+transaction, and deposits are unique on `(tx_hash, event_index)`, so a restart, a re-sent page or a rewound cursor
+never credits twice. The replay tests in `internal/watcher/watcher_test.go` check all three against Postgres in CI.
+
+It asks for `queryEvents` first and falls back to `getEvents` when the RPC does not offer it. The public testnet RPC
+does not (it answers "method not found"), so on testnet it runs on `getEvents`.
+
+**Event retention.** An RPC keeps events only for a window: 120,960 ledgers, about 7 days, on the public testnet RPC
+(`getHealth` reports `ledgerRetentionWindow`; `manivardd` logs it on start). If `manivardd` is down for longer than
+that, the deposits in the gap cannot be read from that RPC any more. It logs an error on start when its cursor is
+older than the oldest ledger the RPC keeps; those deposits have to be reconciled from another source, such as a
+history archive or an indexer. That is not built.
+
+## Path to production (mainnet)
+
+Everything here runs on testnet, and nothing has been deployed to mainnet. Moving to mainnet is mostly
+configuration:
+
+- Deploy the contract to mainnet with `scripts/deploy-testnet.sh` changed to the mainnet network, and allow-list
+  Circle's mainnet USDC, `USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN` (the issuer SDF's own
+  [disbursement platform](https://github.com/stellar/stellar-disbursement-platform-backend/blob/develop/internal/services/assets/assets_pubnet.go)
+  uses).
+- Run `manivardd` with `MANIVARD_RPC_URL` set to a mainnet RPC provider, `MANIVARD_NETWORK_PASSPHRASE` set to
+  `Public Global Stellar Network ; September 2015`, and `MANIVARD_ALLOW` set to the mainnet assets.
+
+Two things are not just configuration. The Assay registry the contract checks exists only on testnet, so on mainnet
+only allow-listed assets would sweep until a mainnet registry exists. And the contract has not been audited.
 
 ## Naming
 
@@ -86,12 +142,15 @@ Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
 |---|---|---|
 | Stellar CLI | 30.0.1 | `.github/workflows/ci.yml` (release binary, SHA-256 checked); check with `stellar --version` |
 | soroban-sdk | 30.0.0 | `contracts/deposit/Cargo.toml` and `Cargo.lock` |
-| Go | 1.22 or newer to build (`go.mod`); CI and staticcheck use 1.26 | `go.mod`, `.github/workflows/ci.yml` |
+| Go | 1.25 or newer to build (`go.mod`); CI and staticcheck use 1.26 | `go.mod`, `.github/workflows/ci.yml` |
+| go-stellar-sdk | v0.9.0 | `go.mod` |
+| pgx (Postgres driver) | v5.13.0 | `go.mod` |
+| Postgres | 16 | `.github/workflows/ci.yml` (test service) |
 | staticcheck | 2026.2.2 | `.github/workflows/ci.yml` |
 | Plumbline | v0.1.0 | `.github/workflows/ci.yml` |
 
-The network runs Protocol 30 on testnet (RPC `getVersionInfo`). `go-stellar-sdk` and the JS SDK are not
-dependencies yet; they get pinned when the watcher and SDK land.
+The network runs Protocol 30 on testnet (RPC `getVersionInfo`). The JS SDK is not a dependency yet; it gets pinned
+when the SDK lands.
 
 Install the Stellar CLI from the prebuilt release binary
 (https://github.com/stellar/stellar-cli/releases/tag/v30.0.1). `cargo install` works too but compiles for a long
@@ -102,6 +161,14 @@ time. soroban-sdk 30 builds a contract only through `stellar contract build`, no
 ```bash
 go vet ./... && staticcheck ./... && go test ./...
 cd contracts/deposit && cargo test && cargo clippy --all-targets -- -D warnings && stellar contract build
+```
+
+`go test` runs the ledger and watcher tests on an in-memory store. To run them on Postgres too, as CI does, point
+`MANIVARD_TEST_DATABASE_URL` at a database the tests may create schemas in; each test uses its own schema and drops
+it:
+
+```bash
+MANIVARD_TEST_DATABASE_URL=postgres://user@localhost:5432/manivard_test go test ./...
 ```
 
 `cargo test` includes the property test (256 random operation sequences). The same model runs under `cargo-fuzz`,

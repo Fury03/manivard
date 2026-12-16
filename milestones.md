@@ -22,15 +22,16 @@ focused session each; the dates are targets, the order is the rule.
 
 ## Status, Dec 16
 
-Done: M0 except the items below, M1 (**go**, evidence in `docs/m1-spike.md`), and M2: the deposit contract with
-`sweep` and `refund`, deployed on testnet with a refused trap sweep and a refund on record (README, "On testnet").
+Done: M0 except the items below, M1 (**go**, evidence in `docs/m1-spike.md`), M2: the deposit contract with
+`sweep` and `refund`, deployed on testnet with a refused trap sweep and a refund on record (README, "On testnet"),
+and M3: `manivardd` follows `getEvents` (the public testnet RPC has no `queryEvents`), records deposits in Postgres
+and credits each once; a live XLM deposit was credited within 1 s and a `TRAP` deposit held.
 
 Not done, next in order:
 
-1. M3: the watcher. Use `getEvents` (the public testnet RPC has no `queryEvents`). A SAC `transfer` event has four
-   topics (`transfer`, from, to, asset name) and data `{amount, to_muxed_id}` for a `W...` destination or a bare
-   `i128` otherwise. Compute `deposit_ref` as `sha256(tx hash || event index as 4 big-endian bytes)`, the same value
-   the contract's `refund` takes.
+1. M4: Umbra's Assay check and quarantine. `internal/umbra.AllowList` is the stub to replace; the watcher already
+   holds any verdict that has no reasons. `deposit_ref` for refunds is `sha256(tx hash || event index as 4
+   big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
    Assay's live attestations are months old and USDC and XLM have none.
 3. Rest of M1: try a wallet send through Stellar Wallets Kit; check the Sozu faucet's USDC issuer.
@@ -128,9 +129,10 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
   ledgers credits nothing new.
 
 **Done when**
-- [ ] A testnet deposit to a demo user's W- address shows as credited in the database within 10 seconds
-- [ ] Duplicate, restart and rewind tests pass in CI
-- [ ] `go test ./...` coverage on `internal/watcher` and `internal/ledger` reported in CI
+- [x] A testnet deposit to a demo user's W- address shows as credited in the database within 10 seconds
+  (tx `7fd4a689…`, recorded within 1 s of its ledger closing; README, "Watcher (M3)")
+- [x] Duplicate, restart and rewind tests pass in CI (memory and Postgres stores)
+- [x] `go test ./...` coverage on `internal/watcher` and `internal/ledger` reported in CI
 
 ## M4: Umbra quarantines a trap asset (Dec 19 to Dec 21)
 
