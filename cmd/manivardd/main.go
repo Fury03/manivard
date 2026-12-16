@@ -15,6 +15,8 @@
 //	                             asset not on the allow list is held
 //	MANIVARD_HORIZON_URL         Horizon to read issuer flags from (default SDF's Horizon
 //	                             for the network; "off" skips the flag check)
+//	MANIVARD_HTTP_ADDR           where the demo exchange UI and API listen (default :8080;
+//	                             "off" runs the watcher alone)
 package main
 
 import (
@@ -22,12 +24,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/Fury03/manivard/internal/api"
 	"github.com/Fury03/manivard/internal/asset"
 	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
@@ -35,6 +40,7 @@ import (
 	"github.com/Fury03/manivard/internal/umbra"
 	"github.com/Fury03/manivard/internal/umbra/assayclient"
 	"github.com/Fury03/manivard/internal/watcher"
+	"github.com/Fury03/manivard/web"
 )
 
 const (
@@ -55,6 +61,8 @@ type config struct {
 	Allow       []asset.Asset
 	AssayURL    string
 	HorizonURL  string // "" skips the issuer flag check
+	HTTPAddr    string // "" serves no UI
+	Network     string // "testnet" or "public", for explorer links
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -64,6 +72,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 		RPCURL:      orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
 		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
 		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
+		HTTPAddr:    orDefault(getenv("MANIVARD_HTTP_ADDR"), ":8080"),
+	}
+	if c.HTTPAddr == "off" {
+		c.HTTPAddr = ""
+	}
+	c.Network = "testnet"
+	if c.Passphrase == mainnetPassphrase {
+		c.Network = "public"
 	}
 	switch h := getenv("MANIVARD_HORIZON_URL"); {
 	case h == "off":
@@ -167,6 +183,23 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Umbra:  umbra.New(umbra.Policy{Allow: cfg.Allow}, scanner, issuers),
 		Log:    log,
 		Start:  start,
+	}
+	if cfg.HTTPAddr != "" {
+		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
+			Allow: cfg.Allow, Hub: api.NewHub(), Static: web.FS, Log: log}
+		w.OnRecord = srv.OnRecord()
+		httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			log.Info("demo exchange listening", "addr", cfg.HTTPAddr)
+			if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("http server stopped", "err", err)
+			}
+		}()
+		defer func() {
+			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = httpSrv.Shutdown(sctx)
+		}()
 	}
 	log.Info("manivardd watching", "contract", cfg.Contract, "rpc", cfg.RPCURL, "allow", cfg.Allow)
 	return w.Run(ctx)
