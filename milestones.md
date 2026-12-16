@@ -41,7 +41,8 @@ Not done, next in order:
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
    Assay's live attestations are months old and USDC and XLM have none.
-3. Rest of M1: try a wallet send through Stellar Wallets Kit; check the Sozu faucet's USDC issuer.
+3. Rest of M1: try a wallet send through Stellar Wallets Kit. The Sozu faucet pays Circle's testnet USDC (tx
+   `20b109bf…`, `docs/m1-spike.md`), which Umbra credits.
 4. Rest of M0: check `/anti-ai-frontend-ui` loads in a new session; search the DoraHacks Builds tab for prior work.
 
 Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
@@ -92,7 +93,7 @@ The riskiest assumption is that CAP-84 works end to end on testnet today. Prove 
 - [x] Two tx hashes on testnet, one per W- address, each showing the right mux id in the SAC `transfer` event
       (`docs/m1-spike.md`)
 - [ ] Notes on which wallets can send to a `W...` address today (feeds the UI's send button)
-- [ ] Sozu faucet's USDC issuer recorded, and the Umbra rule for it decided (allow or quarantine)
+- [x] Sozu faucet's USDC issuer recorded, and the Umbra rule for it decided (allow or quarantine)
 - [x] Address derivation test passes for at least 1,000 random ids (`go test ./internal/address`)
 - [x] Go/no-go written in `milestones.md` with the evidence
 

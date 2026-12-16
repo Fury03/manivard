@@ -50,13 +50,17 @@ After both transfers, `balance` on the contract returns `100000000` for the XLM 
 
 - Sending from a wallet through Stellar Wallets Kit: not tried, so which wallets can pay a `W...` address is still
   unknown.
-- Sozu faucet USDC issuer: checked from the faucet's own code on Dec 16, not yet from a payment on-chain.
-  `GET https://faucet.sozu.capital/api/v1/faucet/status` reports `"asset": "circle_usdc_sac"`, `"network":
-  "testnet"`, and its CLI, `@sozu/faucet@0.2.0` on npm, creates the USDC trustline for issuer
-  `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` (`lib/wallet.js`, line 18), which is Circle's testnet
-  issuer. The rule does not depend on it: Umbra keys on issuer and code, so USDC from that issuer is credited and USDC
-  from any other issuer is quarantined as a look-alike (`internal/umbra`, tested in `TestDecide`). What is left is one
-  claim, to read the issuer of the payment it makes.
+- Sozu faucet USDC issuer: Circle's testnet issuer, confirmed on-chain on Dec 16. One claim with
+  `npx @sozu/faucet@0.2.0 claim GAG5TPMUQZDZBI67LDYKXPAAWRGQNKI5IIRKPYFSJTWC3QCKDZZNLXZP` (the demo treasury) sent
+  100 USDC in tx
+  [`20b109bf…1ddb`](https://stellar.expert/explorer/testnet/tx/20b109bf29ccb5a28fd8ad891c89a094a21812ef13f4c398d79f700b23761ddb)
+  (ledger 6277889). Horizon's operation record for that tx shows a `transfer` of `USDC` issued by
+  `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, from the faucet account
+  `GAXNVUILIPXXAJCCGVI4MRK7DLNYZWULMJOMI5JQA5DKRNS4VHE6ELKX`. That matches the faucet's status API
+  (`"asset": "circle_usdc_sac"`) and its CLI (`lib/wallet.js`, line 18). Rule: Umbra allows it, because Umbra keys on
+  issuer and code; USDC from any other issuer is quarantined as a look-alike (`internal/umbra`, `TestDecide`).
+  Check it with
+  `curl -s https://horizon-testnet.stellar.org/transactions/20b109bf29ccb5a28fd8ad891c89a094a21812ef13f4c398d79f700b23761ddb/operations`.
 
 ## Reproduce
 
