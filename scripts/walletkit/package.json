@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "name": "manivard-walletkit-build",
+  "description": "Builds web/static/vendor/stellar-wallets-kit.js; see build.sh",
+  "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "esbuild": "0.25.12"
+  }
+}
