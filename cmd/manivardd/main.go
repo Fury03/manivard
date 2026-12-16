@@ -47,6 +47,7 @@ import (
 	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/pay"
+	"github.com/Fury03/manivard/internal/reconciliation"
 	"github.com/Fury03/manivard/internal/rpc"
 	"github.com/Fury03/manivard/internal/umbra"
 	"github.com/Fury03/manivard/internal/umbra/assayclient"
@@ -226,6 +227,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		log.Warn("webhooks may go to loopback and private addresses (MANIVARD_WEBHOOK_ALLOW_PRIVATE=1)")
 	}
 	machine.OnChange = func(lifecycle.Deposit) { nudge() }
+	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log}
 	w := &watcher.Watcher{
 		Source:    watcher.NewFallback(q, g, log),
 		Store:     store,
@@ -245,7 +247,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {
@@ -277,6 +279,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// may have arrived, and expires payment intents.
 	go machine.Run(ctx)
 	go dispatcher.Run(ctx, wake)
+	go reconciler.Run(ctx)
 	return w.Run(ctx)
 }
 

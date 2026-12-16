@@ -24,6 +24,7 @@ import (
 	"github.com/Fury03/manivard/internal/asset"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/ledger"
+	"github.com/Fury03/manivard/internal/reconciliation"
 )
 
 // waiting are the states the operator's queue shows by default.
@@ -47,6 +48,8 @@ type Server struct {
 	Demo Demoer
 	// WakeDispatcher, if set, starts a webhook round early (after a retry).
 	WakeDispatcher func()
+	// Reconciler, if set, serves the reconciliation endpoints.
+	Reconciler *reconciliation.Reconciler
 	// Static is the web UI, served at /.
 	Static fs.FS
 	Log    *slog.Logger
@@ -61,6 +64,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/deposits", s.deposits)
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("GET /v1/reconciliation-tasks", s.listTasks)
+	mux.HandleFunc("POST /v1/reconciliation/run", s.runReconciliation)
 	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)
 	mux.HandleFunc("GET /v1/payment-intents", s.listIntents)
 	mux.HandleFunc("GET /v1/payment-intents/{id}", s.getIntent)
