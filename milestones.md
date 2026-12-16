@@ -202,11 +202,11 @@ Order rule: **core before reliability before intelligence.** Each milestone ends
 **Done when**
 - [ ] A real testnet USDC payment to an intent's W- address marks the intent `paid` and posts one balanced entry
       (tx in the README)
-- [ ] Tests: 100x replay gives one credit; every journal entry balances; balances equal the projection; an illegal
+- [x] Tests: 100x replay gives one credit; every journal entry balances; balances equal the projection; an illegal
       transition is refused; expired, under- and overpaid intents; unknown mux id stays `unattributed`;
       concurrent deposits for several customers
-- [ ] Re-evaluating a stored decision with its recorded policy version and evidence gives the same verdict (test)
-- [ ] Stale or missing evidence gives `held`, never `verified` (test)
+- [x] Re-evaluating a stored decision with its recorded policy version and evidence gives the same verdict (test)
+- [x] Stale or missing evidence gives `held`, never `verified` (test)
 
 ## M6: Events, webhooks and the Go SDK (Dec 19 to Dec 21)
 
