@@ -242,7 +242,7 @@ result here.
   entry and a `treasury.swept` event; the on-chain `get_safety` gate still refuses flagged assets.
 
 **Done when**
-- [ ] Case 1 success, case 2 quarantine and refund, case 3 webhook down then recovered, each with testnet tx hashes
+- [x] Case 1 success, case 2 quarantine and refund, case 3 webhook down then recovered, each with testnet tx hashes
       in the README
 - [x] Reconciliation finds a planted `credited_not_delivered` and a `verified_not_credited` and closes them safely
       (tests: `internal/reconciliation`)

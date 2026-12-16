@@ -65,7 +65,7 @@ The state update is conditional (`WHERE state = from`), so two workers racing on
 | `credit_failed` | `reconciliation_required` | reconciler | the retry limit is reached |
 | `held` | `credit_pending` | operator | an authorised review releases it; who and why are recorded |
 | `quarantined` | `credit_pending` | operator | an authorised review overrides Umbra; who and why are recorded |
-| `quarantined` | `refunded` | operator | the contract's `refund` for this `deposit_ref` succeeded on chain |
+| `quarantined` | `refunded` | operator | the contract's `refund` for this `deposit_ref` succeeded on chain; the operator reports the transaction with `POST /v1/deposits/{id}/refund` (`{operator, refund_tx}`), and Manivard does not yet read the contract event back |
 | `unattributed` | `reconciliation_required` | reconciler | opened for a person |
 | `held` | `reconciliation_required` | reconciler | opened for a person |
 | `quarantined` | `reconciliation_required` | reconciler | opened for a person |
@@ -246,8 +246,11 @@ the task is closed, with a resolution, when the mismatch is gone.
 
 The reconciler never edits a balance or a journal row, and a webhook failure never reverses a credit.
 [`TestVerifiedNotCredited`, `TestCreditedNotDelivered`] Not covered yet: `observed_not_attributed` and
-`chain_balance_mismatch` (re-reading the chain), and closing `webhook_delivery_failed` tasks when an operator retry
-delivers.
+`chain_balance_mismatch` (re-reading the chain).
+
+A `webhook_delivery_failed` task follows its delivery: while the delivery is `failed` the reconciler re-drives it
+(same event id, at most once per 10 minutes), and when it is `delivered` the task is closed with the resolution "the
+delivery was retried and delivered". [`TestCreditedNotDelivered`]
 
 ## 11. What is not built yet
 

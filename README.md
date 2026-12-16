@@ -25,13 +25,14 @@ payments. Today it supports Stellar only, with explicit per-asset allow lists; i
 chain-agnostic or to accept arbitrary assets. Whether it is better than building this yourself, or than an
 existing provider, has not been tested against alternatives; the claims below are the ones you can run.
 
-**Hosted demo (testnet):** https://manivard.fly.dev, on Fly.io, deployed Dec 16. On it, payment intent
-`pi_ea975fe8195e76feb9c0992c1a66a237` was paid 0.5 Circle testnet USDC in tx
-[`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333)
-and went `paid`, credited exactly once (`GET https://manivard.fly.dev/v1/payment-intents/pi_ea975fe8195e76feb9c0992c1a66a237`).
+**Hosted demo (testnet):** https://manivard.fly.dev, on Fly.io, deployed Dec 16. It runs on its own empty database
+(`manivard_demo`), so what you see there is what you create. An earlier proof payment (intent
+`pi_ea975fe8195e76feb9c0992c1a66a237`, tx [`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333))
+lives on the database it replaced and no longer shows on the hosted API; the transaction is still on the chain.
 The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
-without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract:
-two databases on one contract would hand out the same intent mux ids.
+without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract
+`CCE6LZMX…2CO77K`: two databases on one contract would hand out the same intent mux ids, so local work uses a second
+contract (see "The three demo cases").
 
 Status: early. Working on testnet:
 
@@ -144,7 +145,9 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 `MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held), `MANIVARD_DEMO_ASSETS`
 (see "Demo exchange"), `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
-`MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development).
+`MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),
+`MANIVARD_WEBHOOK_MAX_ATTEMPTS` (delivery attempts before giving up, default 8) and `MANIVARD_WEBHOOK_BACKOFF` (first retry
+delay as a Go duration, doubling to at most 1h, default 10s).
 
 How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
 id from the event's `to_muxed_id`, and accepts an event only from the SAC that the event's asset name derives to, so
@@ -234,6 +237,44 @@ both were quarantined with their reasons, about 4 s after the click. Sends are s
 Not built yet: the Refund and Sweep buttons (M6). The rest of the JSON API is `GET /api/config`,
 `POST /api/users`, `GET /api/users/{id}`, `GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`),
 `POST /api/demo/send` and `GET /api/qr?data=`.
+
+## The three demo cases
+
+`examples/marketplace` is Kettle & Kiln, a small separate shop that is a customer of Manivard. It uses only `sdk/go`:
+checkout creates a payment intent, the order page shows the intent's `W...` address with a QR code, and a signed
+webhook marks the order paid, part paid, under review or refunded. Its "Demo controls" page has a switch that makes
+the shop's webhook endpoint answer 503.
+
+```bash
+# 1. a deposit contract of your own (the hosted one has a database following it already)
+MANIVARD_ADMIN=mv-admin scripts/deploy-testnet.sh        # prints the contract id; allow-lists XLM and Circle USDC
+scripts/trap-asset.sh                                    # once: the TRAP (clawback) asset for case 2
+# 2. the daemon, with quick webhook retries so case 3 takes a minute
+MANIVARD_CONTRACT=C... DATABASE_URL=postgres://... MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s \
+  MANIVARD_WEBHOOK_ALLOW_PRIVATE=1 go run ./cmd/manivardd
+# 3. the shop (a second terminal), then a case (a third)
+SHOP_ASSET=native go run ./examples/marketplace
+scripts/demo-success.sh
+scripts/demo-quarantine-refund.sh
+scripts/demo-webhook-recovery.sh
+```
+
+The scripts need the `stellar` CLI, `curl` and `jq`, and keys named `mv-sender` (pays) and `mv-admin` (the contract
+admin) in the `stellar keys` store; override with `DEMO_SENDER` and `DEMO_ADMIN`. `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1`
+is needed because the shop listens on 127.0.0.1, which Manivard refuses by default.
+
+Run on testnet on Dec 16 2026 against Manivard's own development contract
+[`CA3B4YOO…5TPL`](https://stellar.expert/explorer/testnet/contract/CA3B4YOOXXCZRSYJETFEAMDTZ2DZ5SYIR3V4MD3Q57JQQYYEEQSR5TPL)
+(deployed in [`3ff49901…`](https://stellar.expert/explorer/testnet/tx/3ff499011f120467d123c16e29ae7a7800742e1171d02a92b2edb566c7b03baf)):
+
+| Case | What happened | Transactions |
+|---|---|---|
+| 1. Success | Order KK-1001: 2 XLM to the order's `W...` address; credited once; order `paid` | payment [`4643e3fb…`](https://stellar.expert/explorer/testnet/tx/4643e3fbb0e9a65c080e7cf6655f431a4459c8cbc9eec685737ea1c19422ac0c) |
+| 2. Quarantine and refund | Order KK-1006: 2 `TRAP` quarantined (`issuer_clawback`, `assay_severity_high`), order `under review`; refunded with the admin key, recorded through `POST /v1/deposits/{id}/refund`; order `refunded` | payment [`c19f1585…`](https://stellar.expert/explorer/testnet/tx/c19f1585bda20277706603ebd7b2a111fa21e19521a819791264018beaf827a2), refund [`ab88849a…`](https://stellar.expert/explorer/testnet/tx/ab88849a82c1fd10e6f8ee18ffd0b496668c2ca69fd8758cc2959906a80b1691) |
+| 3. Webhook down, then recovered | Order KK-1005: endpoint off, 2 XLM credited anyway, order stayed `awaiting payment`, a `webhook_delivery_failed` task opened; endpoint back on, reconciliation re-drove the deliveries, order `paid`, tasks closed | payment [`258453ce…`](https://stellar.expert/explorer/testnet/tx/258453ce62f152fa4a23415b8d2ce87c4b26fd1ceb3830a353d040bb0b0dc137) |
+
+The refund transaction hash is recorded as the operator reports it; Manivard does not yet read the contract's refund
+event back to confirm it (listed under "not done" for M7).
 
 ## Path to production (mainnet)
 

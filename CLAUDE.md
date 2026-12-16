@@ -91,10 +91,12 @@ cd contracts/deposit && stellar contract build   # build the wasm (plain cargo b
 scripts/deploy-testnet.sh         # deploy, allow-list XLM and USDC, print the contract id
 scripts/trap-asset.sh             # issue the TRAP (clawback) and look-alike USDC assets, print their SACs
 go run ./cmd/waddr <C...> <id>    # a user's W... address
+SHOP_ASSET=native go run ./examples/marketplace   # the Kettle & Kiln demo shop on :8081 (needs manivardd running)
+scripts/demo-success.sh | demo-quarantine-refund.sh | demo-webhook-recovery.sh   # the three demo cases (README: "The three demo cases")
 scripts/walletkit/build.sh        # rebuild web/static/vendor/stellar-wallets-kit.js (Node 22+, pinned lockfile)
 DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher + demo UI on :8080 (env vars in README)
 MANIVARD_TEST_DATABASE_URL=postgres://... go test ./...   # also run ledger and watcher tests on Postgres
-# Not built yet: docker compose up (M7), scripts/seed-demo.sh (M7)
+# Not built yet: docker compose up, scripts/seed-demo.sh
 ```
 
 Fill in real commands here as soon as they exist; this file must not describe commands that do not work.
