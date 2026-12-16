@@ -6,3 +6,4 @@ node_modules/
 /manivardd
 coverage.out
 test_snapshots/
+examples/marketplace/kettle-and-kiln.json
