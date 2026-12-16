@@ -6,6 +6,7 @@ import { depositsList, depositDetail } from "./js/deposits.js";
 import { intentsList, intentDetail } from "./js/intents.js";
 import { webhooksPage } from "./js/webhooks.js";
 import { reconciliationPage } from "./js/reconciliation.js";
+import { themeSwitch } from "./js/theme.js";
 
 const main = document.getElementById("main");
 
@@ -141,7 +142,9 @@ document.addEventListener("keydown", (e) => {
   document.getElementById("network").textContent = `Stellar ${c.network}`;
   mount(document.getElementById("side-foot"),
     h("p", {}, `Stellar ${c.network}. No real money.`),
-    h("p", {}, "Contract ", h("a", { href: c.contract_url, class: "mono", rel: "noopener", target: "_blank" }, short(c.contract, 6, 4))));
+    h("p", {}, "Contract ", h("a", { href: c.contract_url, class: "mono", rel: "noopener", target: "_blank" }, short(c.contract, 6, 4))),
+    themeSwitch());
+  mount(document.getElementById("theme-top"), themeSwitch());
   connectLive(route);
   route();
 })();

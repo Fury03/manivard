@@ -48,7 +48,7 @@ export async function reconciliationPage(c) {
         f === "open" ? "Every credit has its event delivered and every cleared deposit is credited." : "Closed tasks appear here with how they were settled."));
       return;
     }
-    mount(body, filterBar, h("div", { class: "table-wrap stack" }, h("table", {},
+    mount(body, filterBar, h("div", { class: "table-wrap stack", tabindex: "0", role: "region", "aria-label": "Reconciliation tasks" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "State"), h("th", { scope: "col" }, "Task"), h("th", { scope: "col" }, "What was found"),
         h("th", { scope: "col" }, "Opened"), h("th", { scope: "col" }, "Deposit"))),
       h("tbody", {}, list.map((t) => {

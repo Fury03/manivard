@@ -15,6 +15,8 @@
   <link rel="preload" href="/static/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/tokens.css">
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/theme.css">
+  <script src="/static/theme-init.js"></script>
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -29,6 +31,7 @@
       <header class="topbar">
         <a class="wordmark" href="/">Manivard<span class="stop">.</span></a>
         <span class="network" id="network"></span>
+        <span id="theme-top"></span>
       </header>
       <main id="main" tabindex="-1">
         <noscript><p class="notice">This app needs JavaScript to load deposits and live updates.</p></noscript>
