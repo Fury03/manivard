@@ -13,6 +13,8 @@
 //	                             asking Assay (default native and Circle's testnet USDC)
 //	MANIVARD_ASSAY_URL           base URL of an `assay serve` instance; without it every
 //	                             asset not on the allow list is held
+//	MANIVARD_HORIZON_URL         Horizon to read issuer flags from (default SDF's Horizon
+//	                             for the network; "off" skips the flag check)
 package main
 
 import (
@@ -27,6 +29,7 @@ import (
 	"syscall"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/rpc"
 	"github.com/Fury03/manivard/internal/umbra"
@@ -37,6 +40,7 @@ import (
 const (
 	testnetPassphrase = "Test SDF Network ; September 2015"
 	testnetRPC        = "https://soroban-testnet.stellar.org"
+	mainnetPassphrase = "Public Global Stellar Network ; September 2015"
 	// Circle's testnet USDC issuer (https://developers.circle.com/stablecoins/usdc-contract-addresses).
 	testnetUSDC = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
 	pageLimit   = 200
@@ -50,6 +54,7 @@ type config struct {
 	StartLedger uint32 // 0: the latest ledger
 	Allow       []asset.Asset
 	AssayURL    string
+	HorizonURL  string // "" skips the issuer flag check
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -59,6 +64,17 @@ func loadConfig(getenv func(string) string) (config, error) {
 		RPCURL:      orDefault(getenv("MANIVARD_RPC_URL"), testnetRPC),
 		Passphrase:  orDefault(getenv("MANIVARD_NETWORK_PASSPHRASE"), testnetPassphrase),
 		AssayURL:    getenv("MANIVARD_ASSAY_URL"),
+	}
+	switch h := getenv("MANIVARD_HORIZON_URL"); {
+	case h == "off":
+	case h != "":
+		c.HorizonURL = h
+	case c.Passphrase == testnetPassphrase:
+		c.HorizonURL = "https://horizon-testnet.stellar.org"
+	case c.Passphrase == mainnetPassphrase:
+		c.HorizonURL = "https://horizon.stellar.org"
+	default:
+		return c, errors.New("MANIVARD_HORIZON_URL is not set and there is no default for this network (set it, or \"off\")")
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
@@ -135,13 +151,20 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		scanner = ac
 	} else {
-		log.Warn("MANIVARD_ASSAY_URL not set: assets not on the allow list will be held")
+		log.Warn("MANIVARD_ASSAY_URL not set: assets not on the allow list will be held unless their issuer flags quarantine them")
+	}
+	var issuers umbra.Issuers
+	if cfg.HorizonURL != "" {
+		issuers = horizon.New(cfg.HorizonURL, nil)
+		log.Info("issuer flag check", "horizon", cfg.HorizonURL)
+	} else {
+		log.Warn("issuer flag check off")
 	}
 	w := &watcher.Watcher{
 		Source: watcher.NewFallback(q, g, log),
 		Store:  store,
 		Parser: watcher.Parser{Contract: cfg.Contract, Passphrase: cfg.Passphrase},
-		Umbra:  umbra.New(umbra.Policy{Allow: cfg.Allow}, scanner),
+		Umbra:  umbra.New(umbra.Policy{Allow: cfg.Allow}, scanner, issuers),
 		Log:    log,
 		Start:  start,
 	}

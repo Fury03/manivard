@@ -125,7 +125,7 @@ func newWatcher(src Source, st ledger.Store) *Watcher {
 		Source: src,
 		Store:  st,
 		Parser: Parser{Contract: demoContract, Passphrase: testnet},
-		Umbra:  umbra.New(umbra.Policy{Allow: []asset.Asset{xlm, usdc}}, nil),
+		Umbra:  umbra.New(umbra.Policy{Allow: []asset.Asset{xlm, usdc}}, nil, nil),
 		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Start:  900,
 	}
@@ -329,7 +329,7 @@ func TestWatcherHoldsWhenAssayIsDown(t *testing.T) {
 				transfer(t, 1000, 0, fmt.Sprintf("%064x", 1), gold, demoContract, 1, 5),
 				transfer(t, 1000, 1, fmt.Sprintf("%064x", 1), usdc, demoContract, 1, 7),
 			}, limit: 5}, st)
-			w.Umbra = umbra.New(umbra.Policy{Allow: []asset.Asset{usdc}}, assayclient.New("http://127.0.0.1:1", nil))
+			w.Umbra = umbra.New(umbra.Policy{Allow: []asset.Asset{usdc}}, assayclient.New("http://127.0.0.1:1", nil), nil)
 			drain(t, w)
 			ds, err := st.Deposits(context.Background())
 			if err != nil {

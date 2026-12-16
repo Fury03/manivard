@@ -11,7 +11,9 @@
 //  3. An asset whose code matches an allow-listed asset but whose issuer does not
 //     (a look-alike "USDC"): quarantine.
 //  4. Native XLM that is not on the allow list: hold (Assay does not scan XLM).
-//  5. Otherwise ask Assay. Error, timeout, degraded scan, stale or unknown state:
+//  5. Read the issuer's flags from Horizon (Manivard's own check, independent of
+//     Assay). AUTH_CLAWBACK_ENABLED or AUTH_REVOCABLE: quarantine. A failed read: hold.
+//  6. Otherwise ask Assay. Error, timeout, degraded scan, stale or unknown state:
 //     hold. An issuer that can claw back or revoke, or severity high or critical:
 //     quarantine. Severity medium: hold for an operator. Clear or low: credit, unless
 //     over the default ceiling.
@@ -26,6 +28,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/umbra/assayclient"
 )
 
@@ -63,6 +66,11 @@ type Scanner interface {
 	Scan(ctx context.Context, code, issuer string) (assayclient.Report, error)
 }
 
+// Issuers reads an issuer's authorization flags; *horizon.Client implements it.
+type Issuers interface {
+	Flags(ctx context.Context, account string) (horizon.Flags, error)
+}
+
 // Policy configures an Engine.
 type Policy struct {
 	// Allow lists the assets credited without asking Assay.
@@ -71,20 +79,27 @@ type Policy struct {
 	// held. Assets not listed use DefaultCeiling. Nil means no cap.
 	Ceiling        map[asset.Asset]*big.Int
 	DefaultCeiling *big.Int
-	// CacheTTL is how long an Assay report is reused for the same asset. Errors are
+	// CacheTTL is how long an Assay report or an issuer's flags are reused. Errors are
 	// never cached. Zero means 60 s.
 	CacheTTL time.Duration
 }
 
 // Engine applies a Policy, asking Assay about assets the policy does not settle.
 type Engine struct {
-	policy Policy
-	allow  map[asset.Asset]bool
-	assay  Scanner
-	now    func() time.Time
+	policy  Policy
+	allow   map[asset.Asset]bool
+	assay   Scanner
+	issuers Issuers
+	now     func() time.Time
 
 	mu    sync.Mutex
 	cache map[asset.Asset]cached
+	flags map[string]cachedFlags
+}
+
+type cachedFlags struct {
+	flags horizon.Flags
+	at    time.Time
 }
 
 type cached struct {
@@ -93,8 +108,9 @@ type cached struct {
 }
 
 // New returns an Engine. A nil scanner means Assay is not configured, so every asset
-// that is not on the allow list is held.
-func New(p Policy, assay Scanner) *Engine {
+// that is not on the allow list or quarantined by its issuer's flags is held. A nil
+// issuers skips the Horizon flag check.
+func New(p Policy, assay Scanner, issuers Issuers) *Engine {
 	if p.CacheTTL <= 0 {
 		p.CacheTTL = time.Minute
 	}
@@ -102,7 +118,8 @@ func New(p Policy, assay Scanner) *Engine {
 	for _, a := range p.Allow {
 		allow[a] = true
 	}
-	return &Engine{policy: p, allow: allow, assay: assay, now: time.Now, cache: map[asset.Asset]cached{}}
+	return &Engine{policy: p, allow: allow, assay: assay, issuers: issuers, now: time.Now,
+		cache: map[asset.Asset]cached{}, flags: map[string]cachedFlags{}}
 }
 
 func hold(reasons ...string) Verdict       { return Verdict{Kind: Hold, Reasons: reasons} }
@@ -131,6 +148,20 @@ func (e *Engine) Decide(ctx context.Context, in Input) Verdict {
 	}
 	if in.Asset.IsNative() {
 		return hold("native XLM is not on the allow list")
+	}
+	if e.issuers != nil {
+		f, err := e.issuerFlags(ctx, in.Asset.Issuer)
+		if err != nil {
+			return hold("could not read the flags of " + name + "'s issuer from Horizon: " + err.Error())
+		}
+		if f.AuthClawbackEnabled {
+			return quarantine(fmt.Sprintf("issuer %s has AUTH_CLAWBACK_ENABLED (Horizon): it can take %s back after it is credited",
+				in.Asset.Issuer, in.Asset.Code))
+		}
+		if f.AuthRevocable {
+			return quarantine(fmt.Sprintf("issuer %s has AUTH_REVOCABLE (Horizon): it can freeze %s after it is credited",
+				in.Asset.Issuer, in.Asset.Code))
+		}
 	}
 	if e.assay == nil {
 		return hold(name + " is not on the allow list and no Assay server is configured")
@@ -194,4 +225,21 @@ func (e *Engine) scan(ctx context.Context, a asset.Asset) (assayclient.Report, e
 	e.cache[a] = cached{report: r, at: e.now()}
 	e.mu.Unlock()
 	return r, nil
+}
+
+func (e *Engine) issuerFlags(ctx context.Context, issuer string) (horizon.Flags, error) {
+	e.mu.Lock()
+	c, ok := e.flags[issuer]
+	e.mu.Unlock()
+	if ok && e.now().Sub(c.at) < e.policy.CacheTTL {
+		return c.flags, nil
+	}
+	f, err := e.issuers.Flags(ctx, issuer)
+	if err != nil {
+		return f, err
+	}
+	e.mu.Lock()
+	e.flags[issuer] = cachedFlags{flags: f, at: e.now()}
+	e.mu.Unlock()
+	return f, nil
 }

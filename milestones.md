@@ -29,10 +29,11 @@ and credits each once; a live XLM deposit was credited within 1 s and a `TRAP` d
 
 Not done, next in order:
 
-1. M4, blocked on Assay: the pinned `assay serve` scans only mainnet assets, so a testnet trap is held, not
-   quarantined. Built and live: the Assay client, Umbra's rules, the verdict cache, `scripts/trap-asset.sh`,
-   look-alike USDC quarantined (tx `6e180810…`) and Circle USDC credited (tx `05b1e7d7…`). When Assay scans testnet,
-   bump the pin, run `assay serve` against testnet Horizon, send `TRAP` and record the quarantine.
+1. M4 done: USDC credited (`05b1e7d7…`), look-alike USDC (`6e180810…`) and `TRAP` (`fa02e4ef…`) quarantined. The
+   `TRAP` verdict comes from Umbra's own Horizon flag check, because the pinned `assay serve` scans only mainnet.
+   When Assay scans testnet: bump the pin, run `assay serve` against testnet Horizon, send `TRAP` with
+   `MANIVARD_ASSAY_URL` set, record that tx too, and note in `docs/prior-work.md` that Assay's testnet support was
+   added during the hackathon. Next: M5.
    `deposit_ref` for refunds is `sha256(tx hash || event index as 4
    big-endian bytes)`; the ledger stores both parts.
 2. M4 note: Circle's testnet USDC issuer has `auth_revocable`, so Umbra must allow-list it, as the contract does.
@@ -148,9 +149,11 @@ both landed in contract `CAFZ5R2R…RFNU`, and `getEvents` returns each `transfe
 - Verdict cache per asset with a short TTL.
 
 **Done when**
-- [ ] Testnet USDC deposit → `credit`; trap asset and fake USDC → `quarantine`, each with its reason stored
+- [x] Testnet USDC deposit → `credit`; trap asset and fake USDC → `quarantine`, each with its reason stored
+  (USDC `05b1e7d7…`; look-alike `6e180810…`; `TRAP` `fa02e4ef…`, by issuer flags read from Horizon while the
+  pinned Assay scans only mainnet)
 - [x] Assay stopped → new deposits go to `hold`, never `credit` (test: `TestWatcherHoldsWhenAssayIsDown`, `TestFailsClosed`)
-- [ ] Both tx hashes in the README
+- [x] Both tx hashes in the README
 
 ### Checkpoint, Dec 21 21:00: is the demo path real?
 

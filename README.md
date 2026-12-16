@@ -9,10 +9,10 @@ credit, hold, quarantine or refund it based on Assay's asset safety verdict.
 Status: early. Working on testnet: `W...` deposit addresses; a deposit contract whose `sweep` moves clean assets
 to a treasury and refuses the rest, and whose `refund` returns a deposit once; and `manivardd`, the watcher that
 records each deposit in Postgres and credits it once; and Umbra's rules, which credit allow-listed assets (XLM and
-Circle's testnet USDC), quarantine a look-alike `USDC` from another issuer, and hold anything they cannot decide.
-Does not work yet: Umbra's Assay check on testnet assets. The pinned `assay serve` (`4dd20d342fa6`) scans only
-mainnet assets, so on testnet every asset that needs it, such as the `TRAP` asset below, is held rather than
-quarantined. Not built yet: webhooks and the UI. The contract is not audited; see [docs/security.md](docs/security.md).
+Circle's testnet USDC), quarantine a look-alike `USDC` from another issuer or an asset whose issuer can claw back
+or freeze it (read from Horizon), and hold anything they cannot decide. Does not work yet: Umbra's Assay check on
+testnet assets, because the pinned `assay serve` (`4dd20d342fa6`) scans only mainnet assets; an asset that passes
+the other rules is held until it does. Not built yet: webhooks and the UI. The contract is not audited; see [docs/security.md](docs/security.md).
 
 ## On testnet
 
@@ -52,17 +52,18 @@ The watcher polls every 2 s once caught up, so expect up to that plus the RPC's 
 restarted `manivardd` and then set its cursor back 100 ledgers by hand. It re-read the XLM deposit both times and
 recorded nothing new: one row, one credit.
 
-**Umbra (M4, in progress):** the same contract, `manivardd` with Umbra's rules, Dec 16:
+**Umbra (M4):** the same contract, `manivardd` with Umbra's rules, Dec 16:
 
 | Step | Tx | Verdict stored |
 |---|---|---|
 | `scripts/trap-asset.sh`: wrap the look-alike `USDC:GCENG645…WEHW` (our own issuer, no flags) in its SAC `CBHHNCXX…Q6G3` | [`b51caee6…`](https://stellar.expert/explorer/testnet/tx/b51caee696d0fee36b4cb7348a9b58ed37a3e07b9877cbb4c8279c025cdc624f) | |
 | 10 look-alike `USDC` to user 3003's `W...` address | [`6e180810…`](https://stellar.expert/explorer/testnet/tx/6e180810e7c1b44caa513e3a0ab5f37644d7485eb632336e9d1f8360205a620c) | `quarantine`: "look-alike: USDC is issued by GCENG645…WEHW, but the USDC Manivard accepts is issued by GBBD47IF…FLA5" |
 | 1 Circle testnet USDC to user 3005's `W...` address | [`05b1e7d7…`](https://stellar.expert/explorer/testnet/tx/05b1e7d740ad8112e60370c48f4e2250b45daddc7629248eace971428932f555) | `credit`: on the allow list |
+| 5 `TRAP` to user 3004's `W...` address | [`fa02e4ef…`](https://stellar.expert/explorer/testnet/tx/fa02e4efd9d6f77f4c9c49d3d0f4c579bebf264cf7ffe854c586b09101c2d926) | `quarantine`: "issuer GBG7MG3C…6K6K has AUTH_CLAWBACK_ENABLED (Horizon): it can take TRAP back after it is credited" |
 
-The `TRAP` issuer `GBG7MG3C…6K6K` has `auth_revocable` and `auth_clawback_enabled` set (Horizon
-`/accounts/GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K`, `flags`). A `TRAP` deposit is held today,
-not quarantined; see "How I use Assay".
+The `TRAP` issuer `GBG7MG3C…6K6K` has `auth_revocable` and `auth_clawback_enabled` set: check
+`https://horizon-testnet.stellar.org/accounts/GBG7MG3CKQ2E5SJTS5PCIF3DXCB2BKCJQS65CBUZOOYADYH6UTAF6K6K`, field
+`flags`. Umbra read those flags itself; the `TRAP` verdict did not come from Assay (see "How I use Assay").
 
 **M1 spike** (a minimal admin-and-balance contract): `CAFZ5R2R…RFNU`, XLM and USDC deposits to two `W...`
 addresses. Details and hashes in [docs/m1-spike.md](docs/m1-spike.md).
@@ -77,7 +78,9 @@ go run ./cmd/manivardd
 
 Optional: `MANIVARD_RPC_URL` (default `https://soroban-testnet.stellar.org`), `MANIVARD_NETWORK_PASSPHRASE` (default
 testnet), `MANIVARD_START_LEDGER` (where to begin when there is no stored cursor; default the latest ledger, so no
-backfill) and `MANIVARD_ALLOW` (comma-separated `native` or `CODE:ISSUER`; default XLM and Circle's testnet USDC).
+backfill), `MANIVARD_ALLOW` (comma-separated `native` or `CODE:ISSUER`; default XLM and Circle's testnet USDC),
+`MANIVARD_ASSAY_URL` (an `assay serve` instance; unset, assets that need Assay are held) and `MANIVARD_HORIZON_URL`
+(where issuer flags are read; default SDF's Horizon for the network, `off` to skip).
 
 How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
 id from the event's `to_muxed_id`, and accepts an event only from the SAC that the event's asset name derives to, so
@@ -104,7 +107,8 @@ configuration:
   [disbursement platform](https://github.com/stellar/stellar-disbursement-platform-backend/blob/develop/internal/services/assets/assets_pubnet.go)
   uses).
 - Run `manivardd` with `MANIVARD_RPC_URL` set to a mainnet RPC provider, `MANIVARD_NETWORK_PASSPHRASE` set to
-  `Public Global Stellar Network ; September 2015`, and `MANIVARD_ALLOW` set to the mainnet assets.
+  `Public Global Stellar Network ; September 2015` (Horizon then defaults to `https://horizon.stellar.org`), and
+  `MANIVARD_ALLOW` set to the mainnet assets.
 
 Two things are not just configuration. The Assay registry the contract checks exists only on testnet, so on mainnet
 only allow-listed assets would sweep until a mainnet registry exists. And the contract has not been audited.
@@ -132,8 +136,11 @@ freeze the tokens after you hold them? Umbra needs that answer for every deposit
   or critical, means `quarantine`; an error, a degraded scan, a stale report or an unknown asset means `hold`, never
   `credit`. The pinned build, `github.com/use-assay/assay@v0.0.0-20261202005312-4dd20d342fa6`, always scans against
   mainnet: pointed at testnet Horizon it answers `502 upstream_unavailable` ("network declared Public Global Stellar
-  Network … but Horizon … serves Test SDF Network"). Umbra holds those deposits, as it should, but cannot quarantine
-  a testnet trap by Assay's verdict until Assay scans testnet.
+  Network … but Horizon … serves Test SDF Network"). Umbra holds those deposits, as it should.
+- **Umbra's own issuer check (built, works on testnet):** independent of Assay, `manivardd` reads the issuer's
+  account flags from Horizon (`internal/horizon`, `MANIVARD_HORIZON_URL`) and quarantines an asset whose issuer has
+  `AUTH_CLAWBACK_ENABLED` or `AUTH_REVOCABLE`. This is a plain read of two ledger flags, not Assay's engine, which
+  also weighs reputation, home domain and history. Allow-listed assets such as Circle's USDC skip it.
 - **Before sweeping (built):** the deposit contract calls Assay's on-chain `get_safety(asset)` and refuses to move an
   asset with no attestation, a stale one, high severity, or an issuer that can freeze or claw back, even if the
   daemon got it wrong. Assets the admin allow-lists, such as Circle's USDC, whose issuer keeps a freeze power,

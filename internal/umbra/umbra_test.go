@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Fury03/manivard/internal/asset"
+	"github.com/Fury03/manivard/internal/horizon"
 	"github.com/Fury03/manivard/internal/umbra/assayclient"
 )
 
@@ -66,7 +67,7 @@ func TestDecide(t *testing.T) {
 		Allow:          []asset.Asset{asset.Native, usdc},
 		Ceiling:        map[asset.Asset]*big.Int{usdc: big.NewInt(1_000_000_000)},
 		DefaultCeiling: big.NewInt(500),
-	}, assay)
+	}, assay, nil)
 	other := func(code string) asset.Asset { return asset.Asset{Code: code, Issuer: gold.Issuer} }
 
 	tests := []struct {
@@ -116,17 +117,17 @@ func TestFailsClosed(t *testing.T) {
 	user := uint64(1)
 	in := Input{gold, big.NewInt(5), &user}
 
-	down := New(Policy{Allow: []asset.Asset{usdc}}, &fakeAssay{err: errors.New("connection refused")})
+	down := New(Policy{Allow: []asset.Asset{usdc}}, &fakeAssay{err: errors.New("connection refused")}, nil)
 	if v := down.Decide(context.Background(), in); v.Kind != Hold || !strings.Contains(v.Reasons[0], "connection refused") {
 		t.Errorf("Assay down: %+v", v)
 	}
 
-	degraded := New(Policy{}, &fakeAssay{err: assayclient.ErrUndetermined})
+	degraded := New(Policy{}, &fakeAssay{err: assayclient.ErrUndetermined}, nil)
 	if v := degraded.Decide(context.Background(), in); v.Kind != Hold {
 		t.Errorf("Assay degraded: %+v", v)
 	}
 
-	slow := New(Policy{}, &fakeAssay{reports: map[string]assayclient.Report{"GOLD": report(assayclient.Clear)}})
+	slow := New(Policy{}, &fakeAssay{reports: map[string]assayclient.Report{"GOLD": report(assayclient.Clear)}}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
 	defer cancel()
 	time.Sleep(time.Millisecond)
@@ -134,7 +135,7 @@ func TestFailsClosed(t *testing.T) {
 		t.Errorf("deadline passed: %+v", v)
 	}
 
-	none := New(Policy{Allow: []asset.Asset{usdc}}, nil)
+	none := New(Policy{Allow: []asset.Asset{usdc}}, nil, nil)
 	if v := none.Decide(context.Background(), in); v.Kind != Hold {
 		t.Errorf("no Assay configured: %+v", v)
 	}
@@ -147,7 +148,7 @@ func TestCache(t *testing.T) {
 	user := uint64(1)
 	in := Input{gold, big.NewInt(5), &user}
 	assay := &fakeAssay{reports: map[string]assayclient.Report{"GOLD": report(assayclient.Clear)}}
-	e := New(Policy{CacheTTL: time.Minute}, assay)
+	e := New(Policy{CacheTTL: time.Minute}, assay, nil)
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	e.now = func() time.Time { return now }
 
@@ -169,5 +170,77 @@ func TestCache(t *testing.T) {
 	assay.err = nil
 	if v := e.Decide(context.Background(), in); v.Kind != Credit || assay.calls != 4 {
 		t.Fatalf("after an error: %+v, %d calls", v, assay.calls)
+	}
+}
+
+// fakeIssuers returns canned flags per issuer, or an error for any other.
+type fakeIssuers struct {
+	flags map[string]horizon.Flags
+	err   error
+	calls int
+}
+
+func (f *fakeIssuers) Flags(_ context.Context, account string) (horizon.Flags, error) {
+	f.calls++
+	if f.err != nil {
+		return horizon.Flags{}, f.err
+	}
+	fl, ok := f.flags[account]
+	if !ok {
+		return fl, horizon.ErrNotFound
+	}
+	return fl, nil
+}
+
+func TestIssuerFlags(t *testing.T) {
+	user := uint64(1)
+	revocable := asset.Asset{Code: "FRZ", Issuer: "GREVOCABLE"}
+	plain := asset.Asset{Code: "PLN", Issuer: "GPLAIN"}
+	issuers := &fakeIssuers{flags: map[string]horizon.Flags{
+		trap.Issuer:      {AuthRevocable: true, AuthClawbackEnabled: true},
+		revocable.Issuer: {AuthRevocable: true},
+		plain.Issuer:     {},
+		usdc.Issuer:      {AuthRevocable: true}, // Circle's testnet issuer, as on Horizon
+	}}
+	clearAssay := &fakeAssay{reports: map[string]assayclient.Report{"PLN": report(assayclient.Clear)}}
+	e := New(Policy{Allow: []asset.Asset{usdc}}, clearAssay, issuers)
+
+	tests := []struct {
+		name   string
+		in     asset.Asset
+		want   Kind
+		reason string
+	}{
+		{"clawback issuer, without asking Assay", trap, Quarantine, "AUTH_CLAWBACK_ENABLED"},
+		{"revocable issuer", revocable, Quarantine, "AUTH_REVOCABLE"},
+		{"allow-listed USDC skips the flag check", usdc, Credit, "allow list"},
+		{"plain issuer goes on to Assay", plain, Credit, "severity clear"},
+		{"unknown issuer", asset.Asset{Code: "NEW", Issuer: "GUNKNOWN"}, Hold, "account not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := e.Decide(context.Background(), Input{tt.in, big.NewInt(5), &user})
+			if v.Kind != tt.want || !strings.Contains(strings.Join(v.Reasons, " | "), tt.reason) {
+				t.Fatalf("got %s %q, want %s mentioning %q", v.Kind, v.Reasons, tt.want, tt.reason)
+			}
+		})
+	}
+	if clearAssay.calls != 1 {
+		t.Errorf("Assay called %d times, want once (only for the plain issuer)", clearAssay.calls)
+	}
+
+	// Horizon down: hold, even if Assay would say clear.
+	down := New(Policy{}, clearAssay, &fakeIssuers{err: errors.New("connection refused")})
+	if v := down.Decide(context.Background(), Input{plain, big.NewInt(5), &user}); v.Kind != Hold {
+		t.Errorf("Horizon down: %+v", v)
+	}
+
+	// Without Assay, a clawback issuer is still quarantined; a plain one is held.
+	noAssay := New(Policy{}, nil, issuers)
+	if v := noAssay.Decide(context.Background(), Input{trap, big.NewInt(5), &user}); v.Kind != Quarantine {
+		t.Errorf("trap without Assay: %+v", v)
+	}
+	if v := noAssay.Decide(context.Background(), Input{plain, big.NewInt(5), &user}); v.Kind != Hold {
+		t.Errorf("plain without Assay: %+v", v)
 	}
 }

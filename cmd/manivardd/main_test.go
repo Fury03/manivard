@@ -29,6 +29,15 @@ func TestLoadConfig(t *testing.T) {
 		t.Errorf("default allow list %v", c.Allow)
 	}
 
+	if c.HorizonURL != "https://horizon-testnet.stellar.org" {
+		t.Errorf("default Horizon %q", c.HorizonURL)
+	}
+	if c, _ := loadConfig(env(map[string]string{"MANIVARD_HORIZON_URL": "off"})); c.HorizonURL != "" {
+		t.Errorf("off: %q", c.HorizonURL)
+	}
+	if _, err := loadConfig(env(map[string]string{"MANIVARD_NETWORK_PASSPHRASE": "Standalone Network ; February 2017"})); err == nil {
+		t.Error("unknown network without a Horizon URL accepted")
+	}
 	c, err = loadConfig(env(map[string]string{"MANIVARD_START_LEDGER": "123", "MANIVARD_ALLOW": "native"}))
 	if err != nil || c.StartLedger != 123 || len(c.Allow) != 1 {
 		t.Errorf("got %+v, %v", c, err)
