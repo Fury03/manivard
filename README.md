@@ -21,8 +21,8 @@ Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos). 
 - **Assay** (https://github.com/use-assay/Assay): asset safety scanner. Manivard calls it through its HTTP API and
   its on-chain `get_safety` registry. Assay's own deploys and tx hashes are not Manivard's evidence.
 - **Plumbline** (https://github.com/use-plumbline/plumbline): contract checks, run in CI.
-- **anti-ai-frontend-ui** (https://github.com/Fury03/anti-ai-frontend-ui, MIT): UI skill, to be vendored under
-  `.claude/skills/`.
+- **anti-ai-frontend-ui** (https://github.com/Fury03/anti-ai-frontend-ui, MIT): UI skill, vendored under
+  `.claude/skills/` at commit `b11cbc7`.
 
 ## Pinned versions
 

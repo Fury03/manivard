@@ -32,7 +32,7 @@ Not done, next in order:
    Then: two fresh testnet keys, a minimal contract (admin plus `balance`), XLM to one `W...` address and USDC to
    another, and both events read through `queryEvents` and `getEvents`.
 2. Rest of M0: `contracts/deposit/Cargo.lock` (dependency download timed out once), CI workflow,
-   `docs/prior-work.md`, vendoring the UI skill, pinned versions in the README.
+   `docs/prior-work.md`, pinned versions in the README. The UI skill is vendored but not yet checked to load.
 
 ---
 
