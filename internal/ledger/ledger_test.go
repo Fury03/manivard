@@ -1,66 +1,16 @@
-package ledger
+package ledger_test
 
 import (
 	"context"
 	"fmt"
 	"math/big"
-	"net/url"
-	"os"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
+	. "github.com/Fury03/manivard/internal/ledger"
+	"github.com/Fury03/manivard/internal/ledger/ledgertest"
 	"github.com/Fury03/manivard/internal/umbra"
 )
-
-// stores returns the stores to test: Memory always, and Postgres when
-// MANIVARD_TEST_DATABASE_URL is set (each test gets its own schema).
-func stores(t *testing.T) map[string]func(t *testing.T) Store {
-	out := map[string]func(t *testing.T) Store{
-		"memory": func(*testing.T) Store { return NewMemory() },
-	}
-	if dsn := os.Getenv("MANIVARD_TEST_DATABASE_URL"); dsn != "" {
-		out["postgres"] = func(t *testing.T) Store { return NewTestPostgres(t, dsn) }
-	} else {
-		t.Log("MANIVARD_TEST_DATABASE_URL not set: Postgres store not tested")
-	}
-	return out
-}
-
-var schemaSeq atomic.Int64
-
-// NewTestPostgres opens a Postgres store in a fresh schema that is dropped after t.
-func NewTestPostgres(t testing.TB, dsn string) *Postgres {
-	t.Helper()
-	ctx := context.Background()
-	schemaName := fmt.Sprintf("t_%d_%d", time.Now().UnixNano(), schemaSeq.Add(1))
-	admin, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schemaName); err != nil {
-		t.Fatalf("create schema: %v", err)
-	}
-	u, err := url.Parse(dsn)
-	if err != nil {
-		t.Fatalf("parse dsn: %v", err)
-	}
-	q := u.Query()
-	q.Set("search_path", schemaName)
-	u.RawQuery = q.Encode()
-	p, err := OpenPostgres(ctx, u.String(), "CTEST")
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	t.Cleanup(func() {
-		p.Close()
-		_, _ = admin.Exec(ctx, "DROP SCHEMA "+schemaName+" CASCADE")
-		_ = admin.Close(ctx)
-	})
-	return p
-}
 
 func dep(tx string, index uint32, ledger uint32, user uint64, amount int64, v umbra.Kind) Deposit {
 	id := fmt.Sprintf("%019d-%010d", int64(ledger)<<32, index)
@@ -75,7 +25,7 @@ func dep(tx string, index uint32, ledger uint32, user uint64, amount int64, v um
 func cur(d Deposit) Cursor { return Cursor{Ledger: d.Ledger, EventID: d.EventID} }
 
 func TestStores(t *testing.T) {
-	for name, open := range stores(t) {
+	for name, open := range ledgertest.Stores(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Run("credits once per event", func(t *testing.T) { testCreditsOnce(t, open(t)) })
 			t.Run("hold does not credit", func(t *testing.T) { testHoldDoesNotCredit(t, open(t)) })
