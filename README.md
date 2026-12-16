@@ -20,8 +20,8 @@ Both names describe what the parts do.
 
 ## How I use Assay and Plumbline
 
-I built both before this hackathon. Manivard depends on them and copies none of their code. **Neither is wired in
-yet**; this is the design.
+I built both before this hackathon. Manivard depends on them and copies none of their code. Plumbline already runs
+in CI. **Assay is not wired in yet**; what follows about it is the design.
 
 **[Assay](https://github.com/use-assay/Assay)** answers one question about a Stellar asset: can its issuer take or
 freeze the tokens after you hold them? Umbra needs that answer for every deposit, and Manivard will ask it twice:
@@ -33,8 +33,9 @@ freeze the tokens after you hold them? Umbra needs that answer for every deposit
 
 Assay's own deploys and transaction hashes belong to Assay. They are not evidence for Manivard.
 
-**[Plumbline](https://github.com/use-plumbline/plumbline)** is a linter for Soroban contracts. It will run in CI on
-`contracts/`, pinned at `v0.1.0`. That tag has three rules: `missing-auth`, `panic-in-contract` and
+**[Plumbline](https://github.com/use-plumbline/plumbline)** is a linter for Soroban contracts. It runs in
+[CI](.github/workflows/ci.yml) on `contracts/`, pinned at `v0.1.0`. The contract has no code yet, so a passing run
+says nothing about its safety so far. That tag has three rules: `missing-auth`, `panic-in-contract` and
 `unchecked-arithmetic`. It is a linter, not an audit.
 
 ## Earlier work
