@@ -7,6 +7,7 @@ import { intentsList, intentDetail } from "./js/intents.js";
 import { webhooksPage } from "./js/webhooks.js";
 import { reconciliationPage } from "./js/reconciliation.js";
 import { treasuryPage } from "./js/treasury.js";
+import { intelligencePage } from "./js/intelligence.js";
 import { themeSwitch } from "./js/theme.js";
 
 const main = document.getElementById("main");
@@ -14,9 +15,10 @@ const main = document.getElementById("main");
 const items = [
   { key: "deposits", label: "Deposits", short: "Deposits", href: "/ops", glyph: "deposits", group: "Console" },
   { key: "intents", label: "Payment intents", short: "Intents", href: "/ops/intents", glyph: "intents", group: "Console" },
-  { key: "webhooks", label: "Webhooks", short: "Webhooks", href: "/ops/webhooks", glyph: "webhooks", group: "Console" },
-  { key: "reconciliation", label: "Reconciliation", short: "Reconcile", href: "/ops/reconciliation", glyph: "reconcile", group: "Console" },
+  { key: "webhooks", label: "Webhooks", short: "Hooks", href: "/ops/webhooks", glyph: "webhooks", group: "Console" },
+  { key: "reconciliation", label: "Reconciliation", short: "Recon", href: "/ops/reconciliation", glyph: "reconcile", group: "Console" },
   { key: "treasury", label: "Treasury", short: "Treasury", href: "/ops/treasury", glyph: "treasury", group: "Console" },
+  { key: "intelligence", label: "Intelligence", short: "Insight", href: "/ops/intelligence", glyph: "intelligence", group: "Console" },
   { key: "topup", label: "Top-up account", short: "Top up", href: "/", glyph: "topup", group: "Demo" },
 ];
 
@@ -57,6 +59,7 @@ function route() {
   if (path === "/ops/webhooks") return webhooksPage(c);
   if (path === "/ops/reconciliation") return reconciliationPage(c);
   if (path === "/ops/treasury") return treasuryPage(c);
+  if (path === "/ops/intelligence") return intelligencePage(c);
   if ((m = path.match(/^\/u\/([^/]+)$/))) return account(c, decodeURIComponent(m[1]));
   if (path === "/") return home(c);
   return notFound(c);
@@ -71,7 +74,7 @@ function notFound(c) {
       "Check the address, or go to ", h("a", { href: "/ops" }, "Deposits"), "."));
 }
 
-const known = /^\/(?:|ops(?:\/(?:deposits\/\d+|intents(?:\/[^/]+)?|webhooks|reconciliation|treasury))?|u\/[^/]+)$/;
+const known = /^\/(?:|ops(?:\/(?:deposits\/\d+|intents(?:\/[^/]+)?|webhooks|reconciliation|treasury|intelligence))?|u\/[^/]+)$/;
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a");
@@ -112,7 +115,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select, textarea, dialog, [contenteditable]")) return;
   if (gPending) {
     gPending = false;
-    const to = { d: "/ops", i: "/ops/intents", w: "/ops/webhooks", r: "/ops/reconciliation", s: "/ops/treasury", t: "/" }[e.key];
+    const to = { d: "/ops", i: "/ops/intents", w: "/ops/webhooks", r: "/ops/reconciliation", s: "/ops/treasury", n: "/ops/intelligence", t: "/" }[e.key];
     if (to) { e.preventDefault(); go(to); }
     return;
   }
@@ -130,6 +133,7 @@ document.addEventListener("keydown", (e) => {
       h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "w")), h("dd", {}, "Go to Webhooks"),
       h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "r")), h("dd", {}, "Go to Reconciliation"),
       h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "s")), h("dd", {}, "Go to Treasury"),
+      h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "n")), h("dd", {}, "Go to Intelligence"),
       h("dt", {}, h("kbd", {}, "g"), " ", h("kbd", {}, "t")), h("dd", {}, "Go to Top-up account")), { labelledby: "kb-h" });
   }
 });
