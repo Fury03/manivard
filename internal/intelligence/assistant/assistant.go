@@ -94,7 +94,7 @@ func (a *Assistant) Ask(ctx context.Context, question string) (Answer, error) {
 		if err != nil {
 			return Answer{}, err
 		}
-		msgs = append(msgs, map[string]any{"role": "assistant", "content": resp.Content})
+		msgs = append(msgs, map[string]any{"role": "assistant", "content": resp.raw})
 		var results []map[string]any
 		var text strings.Builder
 		for _, b := range resp.Content {
@@ -211,6 +211,9 @@ type block struct {
 type response struct {
 	Content    []block `json:"content"`
 	StopReason string  `json:"stop_reason"`
+	// raw is the content array exactly as the model sent it. It goes back unchanged on the next turn,
+	// because a model that thinks needs its thinking blocks (with their signatures) returned with its tool calls.
+	raw json.RawMessage
 }
 
 func (c *Client) send(ctx context.Context, system string, msgs []map[string]any, toolDefs []map[string]any) (response, error) {
@@ -254,6 +257,11 @@ func (c *Client) send(ctx context.Context, system string, msgs []map[string]any,
 	if err := json.Unmarshal(data, &out); err != nil {
 		return response{}, fmt.Errorf("assistant: read the model's answer: %w", err)
 	}
+	var whole struct {
+		Content json.RawMessage `json:"content"`
+	}
+	_ = json.Unmarshal(data, &whole)
+	out.raw = whole.Content
 	return out, nil
 }
 

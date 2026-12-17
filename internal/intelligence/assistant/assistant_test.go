@@ -179,3 +179,20 @@ func TestRephraseKeepsOnlyKnownCitations(t *testing.T) {
 		}
 	}
 }
+
+// A model that thinks sends thinking blocks with its tool calls and rejects the next turn unless they
+// come back unchanged. The first live run against the real API failed on exactly this.
+func TestThinkingBlocksGoBackWithToolResults(t *testing.T) {
+	st, d := seeded(t)
+	thinking := fmt.Sprintf(`{"stop_reason":"tool_use","content":[{"type":"thinking","thinking":"check it","signature":"sig-abc"},{"type":"tool_use","id":"tu_1","name":"explain_deposit","input":{"deposit_id":%d}}]}`, d.ID)
+	f := &fakeAPI{replies: []string{thinking, say(fmt.Sprintf("Credited [deposit:%d].", d.ID))}}
+	a, stop := newAssistant(st, f)
+	defer stop()
+	if _, err := a.Ask(context.Background(), "What happened?"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(f.reqs[1]["messages"])
+	if !strings.Contains(string(raw), `"thinking":"check it"`) || !strings.Contains(string(raw), `"signature":"sig-abc"`) {
+		t.Errorf("the thinking block was not sent back with the tool result: %s", raw)
+	}
+}
