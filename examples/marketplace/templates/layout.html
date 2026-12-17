@@ -6,8 +6,11 @@
 <title>{{if .Title}}{{.Title}} · {{end}}Kettle &amp; Kiln</title>
 <meta name="description" content="Kettle &amp; Kiln is a marketplace for independent makers: ceramics, kitchen, textiles, bags, stationery and candles.">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/shop.css">
+<script src="/static/theme-init.js"></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -20,6 +23,7 @@
       <input type="search" name="q" placeholder="Search the shop" aria-label="Search the shop">
       <button type="submit">Search</button>
     </form>
+    <div class="theme-switch" role="group" aria-label="Colour theme"><button type="button" data-theme-choice="system" aria-pressed="true" title="Match my device">System</button><button type="button" data-theme-choice="light" aria-pressed="false" title="Light">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark">Dark</button></div>
     <nav class="nav" aria-label="Account">
       {{if .User}}
         {{if eq .User.Role "seller"}}<a href="/seller">Seller workspace</a>
@@ -52,6 +56,7 @@
       <div><h2>Help</h2><ul><li><a href="/help">Help and contact</a></li><li><a href="/delivery">Delivery</a></li><li><a href="/refunds">Refunds</a></li><li><a href="/account">Your orders</a></li></ul></div>
       <div><h2>Sell</h2><ul><li><a href="/sell">Open a shop</a></li><li><a href="/fees">Fees</a></li><li><a href="/about">About</a></li><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul></div>
     </div>
+    <div class="theme-switch foot-switch" role="group" aria-label="Colour theme"><button type="button" data-theme-choice="system" aria-pressed="true" title="Match my device">System</button><button type="button" data-theme-choice="light" aria-pressed="false" title="Light">Light</button><button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark">Dark</button></div>
     <p class="fine">Prices are in US dollars and are paid with {{.Code}} on Stellar, checked by Manivard. {{if .Demo}}This is a demonstration: sellers, products and prices are made up, and no goods are shipped.{{end}}</p>
   </div>
 </footer>

@@ -3,6 +3,19 @@
 (() => {
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+  // Colour theme: system (the default, stored as nothing), light or dark.
+  const KEY = 'kk.theme';
+  const bar = { light: '#f7f3ec', dark: '#171512' };
+  const current = () => { try { const t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : 'system'; } catch { return 'system'; } };
+  const apply = (t) => {
+    try { if (t === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, t); } catch { /* not saved */ }
+    if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    $$('meta[name="theme-color"]').forEach((m) => { const sch = /dark/.test(m.media) ? 'dark' : 'light'; m.content = t === 'system' ? bar[sch] : bar[t]; });
+    $$('[data-theme-choice]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === t)));
+  };
+  apply(current());
+  $$('[data-theme-choice]').forEach((b) => b.addEventListener('click', () => apply(b.dataset.themeChoice)));
+
   $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
     const label = b.textContent;
     try {
