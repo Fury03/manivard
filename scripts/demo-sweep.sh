@@ -12,7 +12,7 @@ TREASURY=$(stellar keys address "$DEMO_TREASURY")
 say "1. Sweep XLM from the contract to $TREASURY"
 OUT=$(stellar contract invoke --network "$DEMO_NETWORK" --source "$DEMO_ADMIN" --id "$CONTRACT" -- \
       sweep --assets "[\"$SAC\"]" --treasury "$TREASURY" 2>&1) || { echo "$OUT" >&2; die "the sweep failed"; }
-TX=$(echo "$OUT" | grep -oE '[0-9a-f]{64}' | tail -1)
+TX=$(echo "$OUT" | grep -oE 'tx/[0-9a-f]{64}' | head -1 | cut -d/ -f2)
 AMOUNT=$(echo "$OUT" | grep -oE '\{"Swept":"[0-9]+"\}' | grep -oE '[0-9]+' | tail -1)
 [ -n "${AMOUNT:-}" ] && [ "$AMOUNT" != 0 ] || die "the contract held no XLM to sweep"
 note "sweep tx: $EXPLORER/$TX, amount $AMOUNT stroops"

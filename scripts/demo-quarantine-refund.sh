@@ -45,7 +45,8 @@ FROM=$(jq -r .from <<<"$D"); ASSET_SAC=$(jq -r .asset_contract <<<"$D")
 AMOUNT=$(jq -r .amount <<<"$D"); REF=$(jq -r .deposit_ref <<<"$D")
 OUT=$(stellar contract invoke --network "$DEMO_NETWORK" --source "$DEMO_ADMIN" --id "$CONTRACT" -- \
       refund --asset "$ASSET_SAC" --to "$FROM" --amount "$AMOUNT" --deposit_ref "$REF" 2>&1) || { echo "$OUT" >&2; die "the refund call failed"; }
-RTX=$(echo "$OUT" | grep -oE '[0-9a-f]{64}' | tail -1)
+RTX=$(echo "$OUT" | grep -oE 'tx/[0-9a-f]{64}' | head -1 | cut -d/ -f2)
+[ -n "$RTX" ] || die "could not read the refund transaction hash from the stellar output"
 note "refund tx: $EXPLORER/$RTX"
 
 say "5. Record the refund in Manivard"

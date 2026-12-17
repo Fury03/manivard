@@ -60,7 +60,7 @@ pay() {
   local out
   out=$(stellar contract invoke --network "$DEMO_NETWORK" --source "$DEMO_SENDER" --id "$1" -- \
         transfer --from "$DEMO_SENDER" --to "$2" --amount "$3" 2>&1) || { echo "$out" >&2; die "the transfer failed"; }
-  echo "$out" | grep -oE '[0-9a-f]{64}' | tail -1
+  echo "$out" | grep -oE 'tx/[0-9a-f]{64}' | head -1 | cut -d/ -f2
 }
 
 # deposit_by_intent <intent id>: the deposit JSON Manivard recorded for an intent, once it exists.
