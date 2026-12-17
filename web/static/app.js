@@ -27,10 +27,31 @@ function buildNav() {
   let group = null;
   for (const it of items) {
     if (it.group !== group) { group = it.group; nav.append(h("h2", {}, group)); }
-    nav.append(h("a", { href: it.href, "data-nav": it.key }, icon(it.glyph, 18), it.label));
+    nav.append(h("a", { href: it.href, "data-nav": it.key, title: it.label }, icon(it.glyph, 18), h("span", { class: "lbl" }, it.label)));
   }
+  buildCollapse();
   const tabs = document.getElementById("tabs");
   for (const it of items) tabs.append(h("a", { href: it.href, "data-nav": it.key }, icon(it.glyph, 22), it.short));
+}
+
+function buildCollapse() {
+  const root = document.documentElement;
+  const btn = h("button", { type: "button", class: "collapse", "aria-controls": "nav" }, icon("panel", 18), h("span", { class: "lbl" }, "Collapse"));
+  const sync = () => {
+    const c = root.dataset.side === "collapsed";
+    btn.setAttribute("aria-expanded", String(!c));
+    btn.setAttribute("aria-label", c ? "Expand sidebar" : "Collapse sidebar");
+    btn.title = c ? "Expand sidebar" : "Collapse sidebar";
+    btn.querySelector(".lbl").textContent = c ? "Expand" : "Collapse";
+  };
+  btn.addEventListener("click", () => {
+    const c = root.dataset.side !== "collapsed";
+    if (c) root.dataset.side = "collapsed"; else delete root.dataset.side;
+    try { localStorage.setItem("manivard.side", c ? "collapsed" : "open"); } catch (e) { /* storage blocked */ }
+    sync();
+  });
+  sync();
+  document.getElementById("nav").after(btn);
 }
 
 function setNav(key) {
