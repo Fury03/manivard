@@ -78,7 +78,7 @@ Setup notes: install Stellar CLI 30.0.1 from the prebuilt release binary
 **Done when**
 - [x] `plan.md`, `CLAUDE.md`, `milestones.md` are in the repo
 - [x] CI runs green on `main`, including the Plumbline step (Go, contract, Plumbline and gitleaks jobs)
-- [ ] `/anti-ai-frontend-ui` is available in a Claude Code session opened in the repo
+- [x] `/anti-ai-frontend-ui` is available in a Claude Code session opened in the repo
 - [x] README states Assay is earlier work used as a dependency, not copied
 - [x] `docs/prior-work.md` lists what the Ecosystem DB search found, with links
 - [x] Pinned versions in the README match `stellar --version`, `Cargo.lock` and `go.mod`
@@ -102,7 +102,7 @@ The riskiest assumption is that CAP-84 works end to end on testnet today. Prove 
 **Done when**
 - [x] Two tx hashes on testnet, one per W- address, each showing the right mux id in the SAC `transfer` event
       (`docs/m1-spike.md`)
-- [ ] Notes on which wallets can send to a `W...` address today (feeds the UI's send button)
+- [x] Notes on which wallets can send to a `W...` address today (feeds the UI's send button)
 - [x] Sozu faucet's USDC issuer recorded, and the Umbra rule for it decided (allow or quarantine)
 - [x] Address derivation test passes for at least 1,000 random ids (`go test ./internal/address`)
 - [x] Go/no-go written in `milestones.md` with the evidence
@@ -281,7 +281,7 @@ Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behi
 - [ ] Hosted URL works from a phone on mobile data
 - [ ] CI green, no skipped tests, gitleaks clean on the full history
 - [ ] Every number in the README has a link or comes from a test a judge can run
-- [ ] No hidden text or instructions aimed at AI reviewers anywhere in the repo
+- [x] No hidden text or instructions aimed at AI reviewers anywhere in the repo
 
 ## M10: Sleek UI and a flawless judge first run (Dec 26 to Dec 27, protected)
 

@@ -277,19 +277,19 @@ confirmed, assume it scores zero.
 - [ ] No dead buttons, no "coming soon", no placeholder; every error state says what to do next
 
 **Innovation (target 23/25)**
-- [ ] W- address per customer and per intent working on testnet, with CAP-84 vs CAP-27 differences tested
+- [x] W- address per customer and per intent working on testnet, with CAP-84 vs CAP-27 differences tested
 - [ ] Assay evidence → versioned Umbra policy → decision record → on-chain sweep gate, shown in one deposit's view
 - [ ] Evidence-grounded explanation of a real deposit, with every cited record id clickable
 
 **Market fit (target 23/25)**
 - [ ] One clear user (Stellar marketplaces and fintechs) and one clear pain, with cited sources, in the first screen
       of the README
-- [ ] The marketplace example integrates through the Go SDK in under 100 lines of integration code (counted)
+- [x] The marketplace example integrates through the Go SDK in under 100 lines of integration code (counted)
 - [ ] Payment intents, webhooks and reconciliation documented as an API a developer could adopt today
 
 **Code quality (target 19/20)**
 - [ ] CI green: Go tests on Postgres, contract tests, fuzz/property tests, Plumbline, clippy, staticcheck, gitleaks
-- [ ] Invariant tests named after the invariants in `docs/deposit-lifecycle.md`, 100x replay gives one credit
+- [x] Invariant tests named after the invariants in `docs/deposit-lifecycle.md`, 100x replay gives one credit
 - [ ] Small packages with one owner each, no dead code, honest "Limits" section in the README
 - [ ] Commit history reads as steady, small, well-described steps inside the window
 
@@ -386,14 +386,14 @@ developers.
 
 ## 12. Submission checklist
 
-- [ ] Public repo, first commit after Dec 14 17:00 Lagos, MIT licence
+- [x] Public repo, first commit after Dec 14 17:00 Lagos, MIT licence
 - [ ] README: what it is, the problem with cited sources, architecture diagram, **How to run**, contract ids, tx
       hashes made by Manivard in the window (deploy, a credit, a quarantine, a refund, a sweep, and the three demo cases), naming section,
       "Earlier work" (Assay, Plumbline, anti-ai-frontend-ui skill), third-party licences, known limits
-- [ ] `AGENTS.md` mirrors How to run
-- [ ] Hosted demo URL, working
+- [x] `AGENTS.md` mirrors How to run
+- [x] Hosted demo URL, working
 - [ ] Demo video, 2 to 3 minutes (optional under the rules, but it backs the Working product score)
-- [ ] No secrets in the repo or its history (gitleaks clean)
+- [x] No secrets in the repo or its history (gitleaks clean)
 - [ ] BUIDL submitted on DoraHacks before Dec 29 18:00 Lagos (three hours of buffer)
 - [ ] After a win: the payee passes Didit ID verification and provides a Stellar address (if it is an exchange
       address, with the correct memo) within 14 days
