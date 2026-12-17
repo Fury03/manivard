@@ -299,6 +299,14 @@ then 2 XLM in [`b26a2f07…`](https://stellar.expert/explorer/testnet/tx/b26a2f0
 The refund transaction hash is recorded as the operator reports it; Manivard does not yet read the contract's refund
 event back to confirm it (listed under "not done" for M7).
 
+### The hosted shop
+
+The shop is also hosted: https://kettle-and-kiln.fly.dev (Fly app `kettle-and-kiln`, config in
+`examples/marketplace/fly.toml` and `Dockerfile`). It places orders on the hosted Manivard, receives its signed
+webhooks at `/hooks/manivard`, and has the same "Demo controls" switch, so the webhook case can be run against the
+hosted database: switch the endpoint off, pay an order, switch it on and run reconciliation. Orders live in the shop's
+memory, so a restart forgets them (Manivard keeps the intents and deposits). It prices in XLM.
+
 ## Path to production (mainnet)
 
 Everything here runs on testnet, and nothing has been deployed to mainnet. Moving to mainnet is mostly
