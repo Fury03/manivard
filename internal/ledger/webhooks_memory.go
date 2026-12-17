@@ -110,7 +110,7 @@ func (m *Memory) Claim(ctx context.Context, now time.Time, lease time.Duration, 
 	defer m.mu.Unlock()
 	var due []*memDelivery
 	for _, d := range m.wh.deliveries {
-		if d.Status == events.Pending && !d.NextAttemptAt.After(now) && !d.lease.After(now) {
+		if d.Status == events.Pending && !d.NextAttemptAt.After(now) && !d.lease.After(now) && m.subscriptionEnabled(d.SubscriptionID) {
 			due = append(due, d)
 		}
 	}
@@ -157,6 +157,9 @@ func (m *Memory) Finish(ctx context.Context, a events.Attempt, o events.Outcome)
 	default:
 		d.Status, d.LastError = events.Failed, attemptError(a)
 		j := m.job(d)
+		if j.Event.Type == events.EventDeliveryFailed {
+			return nil // see the Postgres store: a failure notice is not reported again
+		}
 		t := events.FailedTask(j, a)
 		t.ID, t.CreatedAt = int64(len(m.tasks)+1), end
 		m.tasks = append(m.tasks, t)
@@ -208,4 +211,13 @@ func (m *Memory) Attempts(ctx context.Context, deliveryID int64) ([]events.Attem
 		}
 	}
 	return out, ctx.Err()
+}
+
+func (m *Memory) subscriptionEnabled(id string) bool {
+	for _, s := range m.wh.subs {
+		if s.ID == id {
+			return !s.Disabled
+		}
+	}
+	return false
 }

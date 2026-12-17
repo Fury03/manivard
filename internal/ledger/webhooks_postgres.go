@@ -187,7 +187,7 @@ func (p *Postgres) Claim(ctx context.Context, now time.Time, lease time.Duration
 		jobs = nil
 		rows, err := tx.Query(ctx, `UPDATE webhook_deliveries SET lease_until = $2
 			WHERE id IN (SELECT id FROM webhook_deliveries
-				WHERE status = 'pending' AND next_attempt_at <= $1 AND (lease_until IS NULL OR lease_until <= $1)
+				WHERE status = 'pending' AND subscription_id IN (SELECT id FROM webhook_subscriptions WHERE NOT disabled) AND next_attempt_at <= $1 AND (lease_until IS NULL OR lease_until <= $1)
 				ORDER BY next_attempt_at, id LIMIT $3 FOR UPDATE SKIP LOCKED)
 			RETURNING id`, now, now.Add(lease), limit)
 		if err != nil {
@@ -247,6 +247,11 @@ func (p *Postgres) Finish(ctx context.Context, a events.Attempt, o events.Outcom
 				return err
 			}
 			end := at.Add(a.Duration)
+			if j.Event.Type == events.EventDeliveryFailed {
+				// A failure notice that cannot be delivered is not reported again: that would
+				// make every failing endpoint generate failure notices without end.
+				return nil
+			}
 			t := events.FailedTask(j, a)
 			var dep *int64
 			if t.DepositID != 0 {

@@ -488,3 +488,28 @@ func TestDefaultBackoff(t *testing.T) {
 		t.Errorf("backoff is not capped at 1 h")
 	}
 }
+
+// TestFailureNoticesDoNotMultiply: two subscriptions to every event type, both dead, used to
+// feed each other: each one's failure notice failed on the other and made a new notice, without
+// end. A notice that cannot be delivered is now recorded as failed and not reported again.
+func TestFailureNoticesDoNotMultiply(t *testing.T) {
+	for name, open := range ledgertest.Stores(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open(t)
+			ctx := context.Background()
+			dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
+			defer dead.Close()
+			subscribe(t, st, dead.URL)
+			subscribe(t, st, dead.URL)
+			credit(t, st, 1)
+			c := &clock{t: time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)}
+			d := &events.Dispatcher{Store: st, Client: dead.Client(), Log: quiet, Now: c.now, MaxAttempts: 2,
+				Backoff: func(int) time.Duration { return 30 * time.Second }}
+			drain(t, st, d, c)
+			tasks, _ := st.Tasks(ctx)
+			if len(tasks) > 20 {
+				t.Fatalf("%d tasks after one credit with two dead subscriptions: failure notices are multiplying", len(tasks))
+			}
+		})
+	}
+}
