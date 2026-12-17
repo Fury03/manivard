@@ -1,6 +1,0 @@
-{{template "head" "Orders · "}}
-<h1>Orders</h1>
-{{if .Orders}}<table><thead><tr><th scope="col">Order</th><th scope="col">Item</th><th scope="col">Status</th></tr></thead><tbody>
-{{range .Orders}}<tr><td><a href="/orders/{{.ID}}">{{.ID}}</a></td><td>{{.Product.Name}}, {{.Amount}} {{.AssetCode}}</td><td class="status" data-s="{{.Status}}">{{.Status}}</td></tr>
-{{end}}</tbody></table>{{else}}<p class="lede">No orders yet. Pick something in the <a href="/">shop</a>.</p>{{end}}
-{{template "foot"}}
