@@ -29,6 +29,16 @@ existing provider, has not been tested against alternatives; the claims below ar
 (`manivard_demo`), so what you see there is what you create. An earlier proof payment (intent
 `pi_ea975fe8195e76feb9c0992c1a66a237`, tx [`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333))
 lives on the database it replaced and no longer shows on the hosted API; the transaction is still on the chain.
+On Dec 17 the contract's balances (33 XLM and 5 USDC from earlier testing) were swept to the treasury in
+[`614ffb96…`](https://stellar.expert/explorer/testnet/tx/614ffb9678e60034b715be7ddc3ee425c40d4f11ffaaeddd68e1a6bfc2d7c053), and the hosted instance was given
+four deposits you can see on it now: 2 XLM credited ([`8bd7dae5…`](https://stellar.expert/explorer/testnet/tx/8bd7dae50c0219ea6f236c01c232c31aa43132fbf3b87378c446a7bb8af371cc)),
+1 USDC credited ([`3dba4e0c…`](https://stellar.expert/explorer/testnet/tx/3dba4e0ceb88388a9b175dff757f3756f9aed0c05074436c7f23b0f06b53cf48)), and two `TRAP`
+deposits quarantined for `issuer_clawback`, one of them refunded
+([`6229eeba…`](https://stellar.expert/explorer/testnet/tx/6229eeba16ffd1dc73612bb82194c23810a880d7a3bdc5ba6c2dab5a342bb2d0) refunded in
+[`b1371c57…`](https://stellar.expert/explorer/testnet/tx/b1371c5701a02696d5466f7ceeefc4c572562a61684f1d5a8038ca0a3c87b8da)) and one
+([`813e13a0…`](https://stellar.expert/explorer/testnet/tx/813e13a08e57ee628d1876432f763a4f6977aea55d82223ccbea46f2e2e79cc9)) left for you to refund. The sweep was
+run on chain only; it is not in the hosted journal, which did not hold those funds. 30 `TRAP` from earlier testing is
+still in the contract, which refuses to sweep it, so the chain balance check stays off on the hosted instance.
 The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
 without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract
 `CCE6LZMX…2CO77K`: two databases on one contract would hand out the same intent mux ids, so local work uses a second
