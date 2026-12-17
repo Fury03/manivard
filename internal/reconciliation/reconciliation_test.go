@@ -291,3 +291,53 @@ func TestChainBalanceMismatch(t *testing.T) {
 		})
 	}
 }
+
+// TestDisabledSubscriptionTasksClose: a delivery that gave up on a subscription that was
+// disabled afterwards can never succeed, so its task is closed and not re-driven for ever.
+func TestDisabledSubscriptionTasksClose(t *testing.T) {
+	for name, open := range ledgertest.Stores(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open(t)
+			ctx := context.Background()
+			if _, err := st.NewUser(ctx); err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
+			defer srv.Close()
+			sub, _ := events.NewSubscription(srv.URL, []string{lifecycle.EventCredited}, webhook.NewSecret(), time.Now().Add(-time.Hour))
+			sub, err := st.CreateSubscription(ctx, sub)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := machine(t, st)
+			d := deposit(2, 10001)
+			if _, _, err := m.Observe(ctx, d, cursor.Cursor{Ledger: d.Ledger, EventID: d.EventID}); err != nil {
+				t.Fatal(err)
+			}
+			clock := time.Now().Add(time.Minute)
+			now := func() time.Time { return clock }
+			disp := &events.Dispatcher{Store: st, Client: srv.Client(), Log: quiet, Now: now, MaxAttempts: 2, Backoff: func(int) time.Duration { return time.Second }}
+			for range 20 {
+				if _, err := disp.Round(ctx); err != nil {
+					t.Fatal(err)
+				}
+				clock = clock.Add(2 * time.Second)
+			}
+			if open := tasksOf(t, st, events.TaskDeliveryFailed); len(open) != 1 {
+				t.Fatalf("%d delivery-failed tasks, want 1", len(open))
+			}
+			if err := st.DisableSubscription(ctx, sub.ID); err != nil {
+				t.Fatal(err)
+			}
+			r := &reconciliation.Reconciler{Store: st, Machine: m, Log: quiet, Now: now, RedriveAfter: time.Minute}
+			if _, err := r.Pass(ctx); err != nil {
+				t.Fatal(err)
+			}
+			for _, tk := range tasksOf(t, st, events.TaskDeliveryFailed) {
+				if tk.Status == lifecycle.TaskOpen {
+					t.Errorf("task %d is still open although its subscription is disabled", tk.ID)
+				}
+			}
+		})
+	}
+}

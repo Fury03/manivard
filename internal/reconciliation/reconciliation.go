@@ -323,6 +323,24 @@ func (r *Reconciler) closeDeliveredFailures(ctx context.Context, rep *Report) er
 		if len(ds) != 1 {
 			continue
 		}
+		if ds[0].Status != events.Delivered {
+			// Nothing more can be delivered to a subscription that was disabled, and a failure
+			// notice is never re-driven; close the task instead of leaving it open for ever.
+			why := ""
+			if ds[0].EventType == events.EventDeliveryFailed {
+				why = "a failure notice is not delivered again; the failure it reported has its own task"
+			} else if sub, err := r.Store.Subscription(ctx, ds[0].SubscriptionID); err == nil && sub.Disabled {
+				why = "the subscription was disabled, so there is nothing left to deliver"
+			}
+			if why != "" {
+				if err := r.Store.CloseTask(ctx, t.ID, why, r.now()); err != nil {
+					errs = append(errs, err)
+				} else {
+					rep.Closed++
+				}
+				continue
+			}
+		}
 		switch ds[0].Status {
 		case events.Delivered:
 			if err := r.Store.CloseTask(ctx, t.ID, "the delivery was retried and delivered", r.now()); err != nil {
