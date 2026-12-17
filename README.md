@@ -36,8 +36,10 @@ four deposits you can see on it now: 2 XLM credited ([`8bd7dae5…`](https://ste
 deposits quarantined for `issuer_clawback`, one of them refunded
 ([`6229eeba…`](https://stellar.expert/explorer/testnet/tx/6229eeba16ffd1dc73612bb82194c23810a880d7a3bdc5ba6c2dab5a342bb2d0) refunded in
 [`b1371c57…`](https://stellar.expert/explorer/testnet/tx/b1371c5701a02696d5466f7ceeefc4c572562a61684f1d5a8038ca0a3c87b8da)) and one
-([`813e13a0…`](https://stellar.expert/explorer/testnet/tx/813e13a08e57ee628d1876432f763a4f6977aea55d82223ccbea46f2e2e79cc9)) left for you to refund. The sweep was
-run on chain only; it is not in the hosted journal, which did not hold those funds. 30 `TRAP` from earlier testing is
+([`813e13a0…`](https://stellar.expert/explorer/testnet/tx/813e13a08e57ee628d1876432f763a4f6977aea55d82223ccbea46f2e2e79cc9)) left for you to refund. The first sweep was
+run on chain only; the hosted journal did not hold those funds. The hosted deposits' 2 XLM and 1 USDC were then swept in
+[`73348452…`](https://stellar.expert/explorer/testnet/tx/73348452087d387c295b879f33323300a37d142a003cac743b7a24edca4b11b8) and recorded on the hosted instance
+(two `sweep` journal entries and two `treasury.swept` events). 30 `TRAP` from earlier testing is
 still in the contract, which refuses to sweep it, so the chain balance check stays off on the hosted instance.
 The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
 without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract
