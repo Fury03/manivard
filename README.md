@@ -91,7 +91,7 @@ Status: early. Working on testnet:
 - Signed webhooks from a transactional outbox, with retries, an attempt log and a failure task, and a Go SDK
   (`sdk/go`); see "Webhooks and the Go SDK".
 
-Does not work yet: free-form questions and rewording have only been run against a stand-in model API (no key has been used), reconciliation covers three mismatches (see `docs/deposit-lifecycle.md` section 10; the chain check compares balances and does not re-read events), and `/v1` has no authentication except for recording refunds and sweeps. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
+Does not work yet: free-form questions have been run once against the live model API and gave one wrong sentence (see `docs/intelligence.md`), rewording has only been run against a stand-in, reconciliation covers three mismatches (see `docs/deposit-lifecycle.md` section 10; the chain check compares balances and does not re-read events), and `/v1` has no authentication except for recording refunds and sweeps. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
 states live; refunds and sweeps are run by the operator on chain and recorded in the console, which holds no keys. The contract is not audited; see
 [docs/security.md](docs/security.md).
 

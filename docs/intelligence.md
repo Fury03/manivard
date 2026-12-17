@@ -87,7 +87,23 @@ The response lists the tools called and the records cited. When an operator toke
 ## What is not here
 
 - No statistical or learned anomaly detection; the rules are counts over a window.
-- The assistant has not been run against the live model API in this repository's tests: they use a stand-in server
-  that returns scripted replies, which checks the loop, the citation check and that the key is sent only as a header.
-  A first run with a real key is noted in the README when it has been done.
+- The tests use a stand-in server that returns scripted replies, which checks the loop, the citation check and that the key is sent only as a header. The live run is below.
 - Thresholds are code constants, not settings.
+
+## A live run, Dec 17
+
+Run once against Anthropic's Messages API with the default model (`claude-haiku-5-5`), on a local `manivardd` whose
+database held the earlier demo deposits. Question: "Which deposits are quarantined or held, and why?"
+
+- The first attempt failed with a 400: a model that thinks returns thinking blocks with its tool calls and rejects the
+  next turn unless they come back unchanged, and the client dropped them. The stand-in server could not show this. The
+  client now returns the model's content array exactly as received (`TestThinkingBlocksGoBackWithToolResults` fails
+  without the fix).
+- Second attempt: the model made four read-only calls (`list_deposits` for `quarantined` and for `held`, then
+  `explain_deposit` for deposits 8 and 2) and answered that deposits 2 and 8 were quarantined (2 `TRAP` each, policy
+  `manivard-testnet` v2, issuer can claw back, Assay severity high) and none were held. It cited `decision:2`, `deposit:2`,
+  `decision:8`, `deposit:8` and two intents, all ids that the tools returned.
+- One sentence in that answer was wrong: it said neither deposit had been matched to its payment intent, yet deposit 2
+  carries `intent_id` `pi_083d4362…`. The citation check confirms an id was returned by a tool; it cannot confirm that
+  the sentence around it is true. Read the cited records before relying on an answer.
+- One question was run. This is a single observation, not an evaluation of the assistant's accuracy.
