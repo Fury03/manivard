@@ -65,8 +65,37 @@ func OpenPostgres(ctx context.Context, url, name string) (*Postgres, error) {
 	return openPostgres(ctx, url, name, len(migrations))
 }
 
+// PoolConfig is the connection pool every Manivard process uses. A database that stops answering must fail a
+// request in seconds, not hold it for ever: connecting gives up after 5 s, a statement after 30 s, a transaction left
+// open after 60 s, and a connection is replaced after 30 minutes so a half-dead one does not linger.
+func PoolConfig(url string) (*pgxpool.Config, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
+	if cfg.ConnConfig.RuntimeParams == nil {
+		cfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "30000"
+	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "60000"
+	cfg.MaxConns = 8
+	cfg.MaxConnLifetime = 30 * time.Minute
+	cfg.MaxConnLifetimeJitter = 5 * time.Minute
+	cfg.MaxConnIdleTime = 5 * time.Minute
+	cfg.HealthCheckPeriod = 30 * time.Second
+	return cfg, nil
+}
+
+// Ping reports whether the database answers.
+func (p *Postgres) Ping(ctx context.Context) error { return p.pool.Ping(ctx) }
+
 func openPostgres(ctx context.Context, url, name string, upTo int) (*Postgres, error) {
-	pool, err := pgxpool.New(ctx, url)
+	cfg, err := PoolConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("connect: %w", err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect: %w", err)
 	}
