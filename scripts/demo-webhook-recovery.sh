@@ -15,7 +15,7 @@ curl -fsS -X POST -d state=down "$SHOP_URL/demo/endpoint" >/dev/null
 note "endpoint: $(curl -fsS "$SHOP_URL/demo/state" | jq -r .endpoint)"
 
 say "2. Place an order and pay it"
-ORDER=$(place_order mug)
+ORDER=$(place_order matchbox-set)
 J=$(order_json "$ORDER")
 ADDR=$(jq -r .address <<<"$J"); INTENT=$(jq -r .intent_id <<<"$J"); AMT=$(jq -r .amount <<<"$J")
 TX=$(pay "$(sac_of native)" "$ADDR" "$(to_stroops "${AMT%% *}")")
@@ -26,7 +26,7 @@ D=$(deposit_by_intent "$INTENT"); ID=$(jq -r .id <<<"$D")
 i=0; while [ "$(curl -fsS "$MANIVARD_URL/api/deposits/$ID" 2>/dev/null | jq -r .state 2>/dev/null || true)" != credited ] && [ $i -lt 60 ]; do
   D=$(curl -fsS "$MANIVARD_URL/api/deposits?state=all" | jq -c --argjson id "$ID" '.[]|select(.id==$id)')
   [ "$(jq -r .state <<<"$D")" = credited ] && break; sleep 2; i=$((i+2)); done
-note "deposit $ID: $(jq -r .state <<<"$D") (Manivard: $(order_json "$ORDER" 1 | jq -r .manivard_status))"
+note "deposit $ID: $(jq -r .state <<<"$D") (Manivard: $(manivard_view "$INTENT" | jq -r .status))"
 note "shop order: $(order_status "$ORDER")"
 
 say "4. The delivery gives up and Manivard opens a task"

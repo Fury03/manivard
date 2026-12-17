@@ -22,7 +22,7 @@ need curl; need jq; need stellar
 
 check_stack() {
   curl -fsS "$MANIVARD_URL/api/config" >/dev/null || die "Manivard is not answering at $MANIVARD_URL. Start manivardd first (see README)."
-  curl -fsS "$SHOP_URL/demo/state" >/dev/null || die "the shop is not answering at $SHOP_URL. Start it with: SHOP_ASSET=native go run ./examples/marketplace"
+  curl -fsS "$SHOP_URL/demo/state" >/dev/null || die "the shop is not answering at $SHOP_URL. Start it with: SHOP_DEMO=1 SHOP_SEED=1 SHOP_ASSET=native DATABASE_URL=... go run ./examples/marketplace"
   CONTRACT=$(curl -fsS "$MANIVARD_URL/api/config" | jq -r '.contract // .contract_id')
   note "Manivard $MANIVARD_URL, contract $CONTRACT"
 }
@@ -30,20 +30,42 @@ check_stack() {
 # sac_of <id or code>: the asset contract id from Manivard's allow-list.
 sac_of() { curl -fsS "$MANIVARD_URL/api/config" | jq -r --arg a "$1" '[.allow[] | select(.id==$a or .code==$a)][0].sac // .allow[0].sac'; }
 
-# place_order <product>: creates an order in the shop, prints its id.
+SHOP_PASSWORD="${SHOP_DEMO_PASSWORD:-kettle-demo}"
+JAR="$(mktemp)"; trap 'rm -f "$JAR"' EXIT
+
+# shop_login: signs in as the shop's demo buyer (the shop must run with SHOP_DEMO=1).
+shop_login() {
+  curl -fsS -c "$JAR" -b "$JAR" -o /dev/null -d "email=buyer@kettle-and-kiln.example" --data-urlencode "password=$SHOP_PASSWORD" "$SHOP_URL/login" \
+    || die "could not sign in to the shop as the demo buyer (is SHOP_DEMO=1 set?)"
+}
+
+# place_order <product slug>: puts the product in the cart, checks out and prints the order id.
 place_order() {
-  local loc
-  loc=$(curl -fsS -o /dev/null -w '%{redirect_url}' -d "product=$1" -d "customer=demo-script" "$SHOP_URL/checkout")
+  local vid loc
+  shop_login
+  vid=$(curl -fsS "$SHOP_URL/p/$1" | grep -oE 'name="variant_id" value="[0-9]+"' | head -1 | grep -oE '[0-9]+')
+  [ -n "$vid" ] || die "no product $1 in the shop"
+  curl -fsS -c "$JAR" -b "$JAR" -o /dev/null -d "variant_id=$vid" -d qty=1 "$SHOP_URL/cart/add"
+  loc=$(curl -fsS -c "$JAR" -b "$JAR" -o /dev/null -w '%{redirect_url}' -d "name=Demo Buyer" -d "email=buyer@kettle-and-kiln.example" \
+        -d "line1=1 Demo Street" -d "city=Lagos" -d "postcode=100001" -d "country=Nigeria" -d delivery=standard "$SHOP_URL/checkout")
   [ -n "$loc" ] || die "the shop did not create an order"
   basename "$loc"
 }
 
-order_json() { curl -fsS "$SHOP_URL/orders/$1/status${2:+?check=1}"; }
-order_status() { order_json "$1" | jq -r .status; }
+# order_json <order>: the order's payment status, with the address and intent Manivard made for it.
+order_json() { curl -fsS -b "$JAR" "$SHOP_URL/pay/$1/status"; }
+
+# order_status <order>: paid, under review, refunded, or the shop's own status word.
+order_status() {
+  order_json "$1" | jq -r 'if .status=="paid" then "paid"
+    elif .flag=="payment_review" then "under review"
+    elif .flag=="deposit_returned" then "refunded"
+    else .status end'
+}
 
 # wait_order <order> <status> [seconds]
 wait_order() {
-  local i=0 max="${3:-90}" s
+  local i=0 max="${3:-90}" s=""
   while [ "$i" -lt "$max" ]; do
     s=$(order_status "$1")
     [ "$s" = "$2" ] && { note "order $1 is now: $s"; return 0; }
@@ -51,6 +73,9 @@ wait_order() {
   done
   die "order $1 did not reach \"$2\" within ${max}s (last: $s)"
 }
+
+# manivard_view <intent>: what Manivard itself says about the intent.
+manivard_view() { curl -fsS "$MANIVARD_URL/v1/payment-intents/$1" | jq -c '{status,received}'; }
 
 # to_stroops <decimal amount>
 to_stroops() { awk -v a="$1" 'BEGIN{printf "%d", a*10000000+0.5}'; }

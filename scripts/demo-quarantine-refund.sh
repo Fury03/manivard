@@ -23,8 +23,8 @@ else
   note "sender holds $BAL stroops of $TRAP_CODE"
 fi
 
-say "1. Place an order for a mug"
-ORDER=$(place_order mug)
+say "1. Place an order for a matchbox set"
+ORDER=$(place_order matchbox-set)
 J=$(order_json "$ORDER")
 ADDR=$(jq -r .address <<<"$J"); INTENT=$(jq -r .intent_id <<<"$J")
 note "order $ORDER, deposit address $ADDR"

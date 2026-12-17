@@ -266,10 +266,26 @@ questions and rewording still works. The rules, tools and limits are in `docs/in
 
 ## The three demo cases
 
-`examples/marketplace` is Kettle & Kiln, a small separate shop that is a customer of Manivard. It uses only `sdk/go`:
-checkout creates a payment intent, the order page shows the intent's `W...` address with a QR code, and a signed
-webhook marks the order paid, part paid, under review or refunded. Its "Demo controls" page has a switch that makes
-the shop's webhook endpoint answer 503.
+`examples/marketplace` is Kettle & Kiln, a multi-seller marketplace for independent makers. It is a product of its
+own: its own Postgres database, accounts, catalogue, carts, orders, seller workspace and admin pages (the
+pages are in `examples/marketplace/templates`). It happens to use Manivard for payment and nothing else of Manivard's:
+`TestOnlyTheSDKIsImported` fails if any non-test file imports more than `sdk/go`. Buyers browse, search and filter, fill
+one cart from several sellers, and pay once; the order is split into one parcel per seller, each with its own status.
+Sellers open a shop, list products with options, stock and photos, and ship their own parcels. An admin approves
+sellers, hides listings and handles orders that need a person.
+
+Payment goes through Manivard: checkout creates a payment intent, the pay page shows the intent's `W...` address with a QR
+code, and a signed webhook marks the order paid, being checked, under review or refunded. Only a verified Manivard event
+(or Manivard answering the shop's own server-to-server query) marks an order paid; opening the pay page or a redirect
+never does. Duplicate events do nothing (`processed_events`, `TestPaymentEvents`, `TestOnlyAVerifiedEventPays`), a
+payment after the window or after a cancel is flagged for an admin, and unpaid orders older than ten minutes are
+reconciled against Manivard (`TestReconcileAsksManivard`). Its "Demo controls" page (demo mode only) has a switch that
+makes the shop's webhook endpoint answer 503.
+
+What it does not do: pay sellers out (the Finances page shows what is pending and ready to settle and says so), take
+card payments, refund automatically (an admin records the refund reference), or sell real goods. The catalogue is made
+up and drawn in code; there are no photographs and no fake reviews (a review needs a delivered order). Prices are in US
+dollars and are paid in XLM at a fixed, labelled demo rate (`SHOP_XLM_PER_USD`), not a market price.
 
 ```bash
 # 1. a deposit contract of your own (the hosted one has a database following it already)
@@ -278,8 +294,9 @@ scripts/trap-asset.sh                                    # once: the TRAP (clawb
 # 2. the daemon, with quick webhook retries so case 3 takes a minute
 MANIVARD_CONTRACT=C... DATABASE_URL=postgres://... MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s \
   MANIVARD_WEBHOOK_ALLOW_PRIVATE=1 go run ./cmd/manivardd
-# 3. the shop (a second terminal), then a case (a third)
-SHOP_ASSET=native go run ./examples/marketplace
+# 3. the shop (a second terminal; needs its own Postgres database), then a case (a third)
+DATABASE_URL=postgres://.../shop MANIVARD_URL=http://127.0.0.1:8080 SHOP_ASSET=native SHOP_SEED=1 SHOP_DEMO=1 \
+  go run ./examples/marketplace                          # http://127.0.0.1:8081; demo logins are on /login
 scripts/demo-success.sh
 scripts/demo-quarantine-refund.sh
 scripts/demo-webhook-recovery.sh
@@ -323,24 +340,24 @@ take, with the sweep command and a form to record it. It does not sign anything:
 
 ### The hosted shop
 
-The shop is also hosted: https://kettle-and-kiln.fly.dev (Fly app `kettle-and-kiln`, config in
-`examples/marketplace/fly.toml` and `Dockerfile`). It places orders on the hosted Manivard, receives its signed
-webhooks at `/hooks/manivard`, and has the same "Demo controls" switch, so the webhook case can be run against the
-hosted database: switch the endpoint off, pay an order, switch it on and run reconciliation. Orders live in the shop's
-memory, so a restart forgets them (Manivard keeps the intents and deposits). It prices in XLM.
+The marketplace is also hosted: https://kettle-and-kiln.fly.dev (Fly app `kettle-and-kiln`, config in
+`examples/marketplace/fly.toml` and `Dockerfile`), with its own database. It places orders on the hosted Manivard and
+receives its signed webhooks at `/hooks/manivard`.
 
-The three cases and a sweep were run against this pair on Dec 17 with the same scripts (`MANIVARD_URL` and `SHOP_URL`
-pointing at the two hosted apps), so they are in the hosted database; the hosted Manivard runs with
-`MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute:
+On Dec 17 the first, much simpler version of the shop (in-memory orders) was run against the hosted Manivard with the
+three scripts, and the transactions below come from those runs. It was replaced the same day by the marketplace described above;
+the transactions are real and Manivard's, but the order numbers belong to the old shop. The scripts were then re-run
+against the new marketplace and a local Manivard on Dec 17 (all three passed); the new marketplace has not yet been
+deployed and re-run against the hosted pair.
 
-| Case | Hosted order | Transactions |
+| Case | Old shop's order | Transactions |
 |---|---|---|
 | 1. Success | KK-1001, 2 XLM, `paid` | payment [`ba030bae…`](https://stellar.expert/explorer/testnet/tx/ba030bae5962ae05fdcbf6055a43760e686cffe358c00c8494ba11f9649be22d) |
 | 2. Quarantine and refund | KK-1002, 2 `TRAP`, `refunded` | payment [`f5965003…`](https://stellar.expert/explorer/testnet/tx/f5965003b23bb81ec7cfc7ff01e44643aa99d45e05d3b3d4497443b497f492ef), refund [`b02e82c7…`](https://stellar.expert/explorer/testnet/tx/b02e82c7479c936aa4de528f523eebc911c9de39e416813bb97bb1136ff2d101) |
 | 3. Webhook down, then recovered | KK-1003, 2 XLM, `paid` after recovery | payment [`eb3ad645…`](https://stellar.expert/explorer/testnet/tx/eb3ad6451c3c82549f7a6fa9bf71d35ca2bf8fd239e23215e864d74099e4bded) |
 | Sweep | 4 XLM to the treasury, recorded | [`c5946f74…`](https://stellar.expert/explorer/testnet/tx/c5946f74a220593d06384f86786cf267a9329f5e941474cc0ec6d57b81a11fbd) |
 
-The shop's orders are lost if its machine restarts, but the hosted Manivard keeps every intent, deposit, task and
+The hosted Manivard runs with `MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute.
 journal entry above.
 
 After the on-chain confirmation was added, the hosted pair ran case 1 (order KK-DKFTE, payment [`40d91c95…`](https://stellar.expert/explorer/testnet/tx/40d91c954ad71499cbda197bc9937f1fe3602468ed6ff700043c02c90cfb1d77)), case 2 (KK-Z6JQX, payment [`7c1f0134…`](https://stellar.expert/explorer/testnet/tx/7c1f013493564f59bc4fcac7e3e97124aaa44d2e87aa45d3ade3c0158f87c485), refund [`8e69cb82…`](https://stellar.expert/explorer/testnet/tx/8e69cb82d2b22c3ad95d5c155c25495976e8ed3c5f3b4befebeae77f84ca0fbf)) and a sweep ([`2db1e707…`](https://stellar.expert/explorer/testnet/tx/2db1e707a1baf3556f5991ef340afd6f2f29d74c4471521ae5e371218ddae229)); each refund and sweep was recorded only after Manivard read its event from the chain.

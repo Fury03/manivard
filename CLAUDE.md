@@ -73,7 +73,7 @@ internal/umbra/assayclient/  typed client for Assay's HTTP API
 internal/webhook/         signed webhook delivery with retries
 internal/address/         W- address derivation from contract id + user id
 sdk/go/                   CreatePaymentIntent, GetDeposit, VerifyWebhook, NewAddress
-examples/marketplace/     separate demo shop, a customer of Manivard, built on sdk/go
+examples/marketplace/     Kettle & Kiln, a standalone multi-seller marketplace with its own database; uses only sdk/go from Manivard
 docs/                     prior-work.md, security.md, deposit-lifecycle.md (M5), umbra.md, intelligence.md (M8), ui-qa.md (M10)
 web/                      operator console and customer top-up pages (plain HTML/CSS/JS, embedded with go:embed)
 scripts/                  deploy, seed, trap-asset setup
@@ -92,7 +92,7 @@ cd contracts/deposit && stellar contract build   # build the wasm (plain cargo b
 scripts/deploy-testnet.sh         # deploy, allow-list XLM and USDC, print the contract id
 scripts/trap-asset.sh             # issue the TRAP (clawback) and look-alike USDC assets, print their SACs
 go run ./cmd/waddr <C...> <id>    # a user's W... address
-SHOP_ASSET=native go run ./examples/marketplace   # the Kettle & Kiln demo shop on :8081 (needs manivardd running)
+DATABASE_URL=postgres://.../shop SHOP_SEED=1 SHOP_DEMO=1 SHOP_ASSET=native go run ./examples/marketplace   # Kettle & Kiln on :8081 (own Postgres; needs manivardd)
 scripts/demo-success.sh | demo-quarantine-refund.sh | demo-webhook-recovery.sh   # the three demo cases (README: "The three demo cases")
 scripts/walletkit/build.sh        # rebuild web/static/vendor/stellar-wallets-kit.js (Node 22+, pinned lockfile)
 DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher + demo UI on :8080 (env vars in README)

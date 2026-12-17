@@ -4,8 +4,8 @@
 . "$(dirname "$0")/demo-lib.sh"
 check_stack
 
-say "1. Place an order for a mug (2 XLM)"
-ORDER=$(place_order mug)
+say "1. Place an order for a matchbox set"
+ORDER=$(place_order matchbox-set)
 J=$(order_json "$ORDER")
 ADDR=$(jq -r .address <<<"$J"); INTENT=$(jq -r .intent_id <<<"$J"); AMT=$(jq -r .amount <<<"$J")
 note "order $ORDER, intent $INTENT"
@@ -20,5 +20,5 @@ say "3. Wait for Manivard to credit it and the shop to hear about it"
 wait_order "$ORDER" paid 120
 D=$(deposit_by_intent "$INTENT")
 note "deposit: $(jq -c '{id,state,amount,tx_hash}' <<<"$D")"
-note "Manivard says: $(order_json "$ORDER" 1 | jq -c '{manivard_status,manivard_received}')"
+note "Manivard says: $(manivard_view "$INTENT")"
 say "Case 1 passed: order $ORDER paid by tx $TX"

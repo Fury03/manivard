@@ -15,7 +15,7 @@ focused session each; the dates are targets, the order is the rule.
 | M6 | Events: outbox, signed webhooks, retries; Go SDK | Dec 19 to Dec 21 | |
 | ✓ | **Checkpoint: the core is real** | Dec 21 21:00 | |
 | M7 | Reconciliation and the marketplace demo (three cases) | Dec 21 to Dec 23 | |
-| M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | Built Dec 17; live demo-case check pending |
+| M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | Built and checked Dec 17 |
 | M9 | Hardening, compose, hosting, docs | Dec 25 (light) to Dec 26 | |
 | M10 | **Sleek UI and a flawless judge first run** (protected time) | Dec 26 to Dec 27 | |
 | M11 | Freeze, video, submit | Dec 28 to Dec 29 18:00 | |
@@ -235,8 +235,8 @@ result here.
 
 - `internal/reconciliation`: compare chain (contract balances read by simulating the asset's `balance`; re-reading events is not built), observed,
   recorded, credited and delivered; typed tasks; idempotent re-drive only; operator view of open tasks.
-- `examples/marketplace`: a small separate shop (its own name), built on the Go SDK: checkout creates an intent,
-  shows the W- address and QR, receives webhooks, marks the order paid. A switch to take its webhook endpoint down.
+- `examples/marketplace`: Kettle & Kiln, a standalone multi-seller marketplace (own database, buyers, sellers, admin), built on the Go SDK: checkout creates an intent,
+  shows the W- address and QR, receives webhooks, marks the order paid only on a verified event. A switch to take its webhook endpoint down.
 - The three demo cases scripted end to end (`scripts/demo-*.sh`) so a judge can run each one.
 - Sweep through the lifecycle: the operator reports the sweep (`POST /v1/treasury/sweeps`, or the console's Treasury
   page; a scheduler is not built), Manivard confirms it against the contract's `swept` event, and posts its journal entry and a `treasury.swept` event; the on-chain `get_safety` gate still refuses flagged assets.
@@ -261,7 +261,7 @@ Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behi
   anti-ai-frontend-ui skill.
 
 **Done when**
-- [ ] In demo case 3 the webhook-failure anomaly fires with the right count and links
+- [x] In demo case 3 the webhook-failure anomaly fires with the right count and links
 - [x] "Explain this payment and show the evidence" returns the decision record, policy version, journal entry and
       deliveries for a real deposit (Dec 17, local stack, deposit 3 of the dev contract: `docs/intelligence.md`)
 - [x] Tests: no tool writes; every cited id in an answer exists; with no API key everything except NL questions and

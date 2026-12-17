@@ -40,6 +40,12 @@ jobs:
           for t in CreditsEachDepositOnce DuplicateDelivery RestartAfterCrash Rewind; do
             grep -q -- "--- PASS: TestWatcher$t/postgres" test.log || { echo "TestWatcher$t did not pass on Postgres"; exit 1; }
           done
+      - name: Check the marketplace tests ran against Postgres
+        shell: bash
+        run: |
+          for t in TestMultiSellerOrder TestPaymentEvents TestCheckoutCreatesAnUnpaidOrderOnlyItsBuyerSees TestRolesAreEnforced; do
+            grep -q -- "--- PASS: $t" test.log || { echo "$t did not pass"; exit 1; }
+          done
       - name: Coverage
         shell: bash
         run: |
