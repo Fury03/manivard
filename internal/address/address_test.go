@@ -86,11 +86,13 @@ func TestRejectsBad(t *testing.T) {
 		return string(b)
 	}
 	cases := map[string]string{
-		"empty":         "",
-		"contract as W": c,
-		"bad checksum":  flip(w, 30),
-		"truncated":     w[:len(w)-1],
-		"lowercase":     strings.ToLower(w),
+		"empty":                       "",
+		"contract as W":               c,
+		"bad checksum":                flip(w, 30),
+		"truncated":                   w[:len(w)-1],
+		"lowercase":                   strings.ToLower(w),
+		"muxed account (CAP-27 M...)": "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK",
+		"plain account (G...)":        "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
 	}
 	for name, in := range cases {
 		if _, _, err := Parse(in); err == nil {

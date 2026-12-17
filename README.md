@@ -11,6 +11,32 @@ credits it exactly once; and payment intents give each order its own `W...` addr
 
 Deposit infrastructure in six steps: observe, attribute, evaluate, reconcile, understand, orchestrate.
 
+## The problem
+
+CAP-84's own motivation names it: before muxed contract addresses, "the only way to distinguish between multiple
+off-chain balances held behind a contract is to deploy a distinct contract for each balance"
+([CAP-84, Motivation](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)). An exchange, wallet or
+shop that wants one deposit address per customer, or per order, had to deploy a contract per address or fall back on a
+shared address and a memo that the sender must remember. Manivard uses CAP-84 so one contract holds the funds and each
+address is that contract plus an id, then does the work around it: attribution, a safety verdict, a journal, events and
+reconciliation. It is for Stellar developers building deposits for a shop, an exchange or a wallet; it has been tested
+only against its own demo shop.
+
+```mermaid
+flowchart LR
+  S[Sender's wallet] -->|SAC transfer to a W... address| C[Deposit contract]
+  C -->|transfer event with to_muxed_id| W[manivardd watcher]
+  W -->|attribute by id| L[Lifecycle and journal, Postgres]
+  W -->|each deposit| U[Umbra: versioned policy]
+  A[Assay: HTTP API and on-chain registry] --> U
+  U -->|credit, hold, quarantine, refund| L
+  L -->|outbox, same transaction| H[Signed webhooks]
+  H --> SH[The shop or exchange backend]
+  L --> R[Reconciliation tasks]
+  L --> O[Operator console and API]
+  O -->|records refund and sweep after the operator runs them| C
+```
+
 **Hosted demo (testnet):** [Manivard](https://manivard.fly.dev) (console and top-up page) and the demo marketplace
 [Kettle & Kiln](https://kettle-and-kiln.fly.dev). Both run on Stellar testnet with no real money.
 
@@ -318,6 +344,8 @@ and is not shown when there are none (`TestSellerRatingsOnlyFromRealReviews`). L
 preset): performance 97 to 100, accessibility 100, best practices 100, SEO 100 on the home, shop, product, sellers
 and seller pages; the dispute pages were not run through Lighthouse.
 
+The shop's whole Manivard integration is four functions in `examples/marketplace/internal/payments/payments.go`: `CreateIntent`,
+`Subscribe`, `Handler` (the signed-webhook endpoint) and `ReconcileOnce`, 87 non-blank, non-comment lines counted on Dec 17. 
 Payment goes through Manivard: checkout creates a payment intent, the pay page shows the intent's `W...` address with a QR
 code, and a signed webhook marks the order paid, being checked, under review or refunded. Only a verified Manivard event
 (or Manivard answering the shop's own server-to-server query) marks an order paid; opening the pay page or a redirect
