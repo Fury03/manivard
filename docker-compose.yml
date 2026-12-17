@@ -1,0 +1,63 @@
+# One command brings up Manivard, Assay and the demo marketplace on Stellar testnet.
+# It needs no keys and no .env file: the contract is already deployed and public.
+#   docker compose up --build
+# Manivard http://localhost:8080   Kettle & Kiln http://localhost:8081   Assay http://localhost:8090
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: manivard
+      POSTGRES_PASSWORD: manivard-local
+      POSTGRES_DB: manivard
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/initdb.sql:/docker-entrypoint-initdb.d/10-shop.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U manivard -d manivard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  assay:
+    build:
+      context: .
+      dockerfile: deploy/assay.Dockerfile
+    ports: ["8090:8090"]
+
+  manivardd:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+      assay: { condition: service_started }
+    environment:
+      DATABASE_URL: postgres://manivard:manivard-local@postgres:5432/manivard?sslmode=disable
+      MANIVARD_CONTRACT: CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K
+      MANIVARD_ASSAY_URL: http://assay:8090
+      MANIVARD_HTTP_ADDR: ":8080"
+      # The shop is on a private address, so allow webhooks to it (local only).
+      MANIVARD_WEBHOOK_ALLOW_PRIVATE: "1"
+      MANIVARD_WEBHOOK_MAX_ATTEMPTS: "3"
+      MANIVARD_WEBHOOK_BACKOFF: 2s
+      # Leave empty to follow the chain from the latest ledger; the contract may hold older funds.
+      MANIVARD_CHAIN_CHECK: "off"
+    ports: ["8080:8080"]
+
+  shop:
+    build:
+      context: .
+      dockerfile: deploy/shop.Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      manivardd: { condition: service_started }
+    environment:
+      DATABASE_URL: postgres://manivard:manivard-local@postgres:5432/kettle_and_kiln?sslmode=disable
+      MANIVARD_URL: http://manivardd:8080
+      # How Manivard reaches the shop to send webhooks.
+      SHOP_PUBLIC_URL: http://shop:8080
+      SHOP_ASSET: native
+      SHOP_SEED: "1"
+      SHOP_DEMO: "1"
+    ports: ["8081:8080"]
+
+volumes:
+  pgdata:
