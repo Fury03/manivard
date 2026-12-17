@@ -1,5 +1,6 @@
 # One command brings up Manivard, Assay and the demo marketplace on Stellar testnet.
-# It needs no keys and no .env file: the contract is already deployed and public.
+# Run scripts/seed-demo.sh, which deploys a deposit contract of your own, writes its id to .env and runs this.
+# Or deploy one yourself, put MANIVARD_CONTRACT=C... in .env and run:
 #   docker compose up --build
 # Manivard http://localhost:8080   Kettle & Kiln http://localhost:8081   Assay http://localhost:8090
 services:
@@ -31,7 +32,7 @@ services:
       assay: { condition: service_started }
     environment:
       DATABASE_URL: postgres://manivard:manivard-local@postgres:5432/manivard?sslmode=disable
-      MANIVARD_CONTRACT: CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K
+      MANIVARD_CONTRACT: ${MANIVARD_CONTRACT:?set MANIVARD_CONTRACT in .env; scripts/seed-demo.sh deploys a contract and does it for you}
       MANIVARD_ASSAY_URL: http://assay:8090
       MANIVARD_HTTP_ADDR: ":8080"
       # The shop is on a private address, so allow webhooks to it (local only).

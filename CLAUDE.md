@@ -97,7 +97,7 @@ scripts/demo-success.sh | demo-quarantine-refund.sh | demo-webhook-recovery.sh  
 scripts/walletkit/build.sh        # rebuild web/static/vendor/stellar-wallets-kit.js (Node 22+, pinned lockfile)
 DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher + demo UI on :8080 (env vars in README)
 MANIVARD_TEST_DATABASE_URL=postgres://... go test ./...   # also run ledger and watcher tests on Postgres
-docker compose up --build; scripts/seed-demo.sh   # Manivard :8080, shop :8081, Assay :8090 (config checked; the image builds are not yet run end to end)
+scripts/seed-demo.sh              # deploy a fresh contract, write .env, docker compose up --build; Manivard :8080, shop :8081, Assay :8090
 ```
 
 Fill in real commands here as soon as they exist; this file must not describe commands that do not work.

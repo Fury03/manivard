@@ -8,8 +8,7 @@ version of how to build, test and run it.
 ```bash
 go build ./... && go vet ./... && go test ./...          # Go; add MANIVARD_TEST_DATABASE_URL=postgres://... to run the Postgres tests
 cd contracts/deposit && cargo test && cargo clippy --all-targets -- -D warnings
-docker compose up --build                                # Manivard :8080, shop :8081, Assay :8090, Postgres
-scripts/seed-demo.sh                                     # waits for the stack and prints a W... deposit address
+scripts/seed-demo.sh                                     # deploys a contract, writes .env, runs docker compose, prints a W... address
 ```
 
 ## Rules that are easy to break
