@@ -286,7 +286,7 @@ Run on testnet on Dec 16 2026 against Manivard's own development contract
 | Case | What happened | Transactions |
 |---|---|---|
 | 1. Success | Order KK-1001: 2 XLM to the order's `W...` address; credited once; order `paid` | payment [`4643e3fb…`](https://stellar.expert/explorer/testnet/tx/4643e3fbb0e9a65c080e7cf6655f431a4459c8cbc9eec685737ea1c19422ac0c) |
-| 2. Quarantine and refund | Order KK-1006: 2 `TRAP` quarantined (`issuer_clawback`, `assay_severity_high`), order `under review`; refunded with the admin key, recorded through `POST /v1/deposits/{id}/refund`; order `refunded` | payment [`c19f1585…`](https://stellar.expert/explorer/testnet/tx/c19f1585bda20277706603ebd7b2a111fa21e19521a819791264018beaf827a2), refund [`ab88849a…`](https://stellar.expert/explorer/testnet/tx/ab88849a82c1fd10e6f8ee18ffd0b496668c2ca69fd8758cc2959906a80b1691) |
+| 2. Quarantine and refund | Order KK-1006: 2 `TRAP` quarantined (`issuer_clawback`, `assay_severity_high`), order `under review`; refunded with the admin key, recorded through `POST /v1/deposits/{id}/refund`; order `refunded` | payment [`c19f1585…`](https://stellar.expert/explorer/testnet/tx/c19f1585bda20277706603ebd7b2a111fa21e19521a819791264018beaf827a2), refund [`d1ac142a…`](https://stellar.expert/explorer/testnet/tx/d1ac142a604b5ffcf7541c6f8984fce3d0fe4b1c5f11ef42d0a2e71d0480e0e2) |
 | 3. Webhook down, then recovered | Order KK-1005: endpoint off, 2 XLM credited anyway, order stayed `awaiting payment`, a `webhook_delivery_failed` task opened; endpoint back on, reconciliation re-drove the deliveries, order `paid`, tasks closed | payment [`258453ce…`](https://stellar.expert/explorer/testnet/tx/258453ce62f152fa4a23415b8d2ce87c4b26fd1ceb3830a353d040bb0b0dc137) |
 
 A sweep moves the contract's XLM to the treasury: the operator runs the contract's `sweep` with the admin key and
@@ -296,8 +296,19 @@ records it with `POST /v1/treasury/sweeps`, which posts a journal entry (`treasu
 then 2 XLM in [`b26a2f07…`](https://stellar.expert/explorer/testnet/tx/b26a2f0747ae24032c349e029e4a0298ae5ba48dda49513deb979d88deca2a73)
 (`scripts/demo-sweep.sh`). The quarantined `TRAP` stays in the contract, which refuses to sweep it.
 
-The refund transaction hash is recorded as the operator reports it; Manivard does not yet read the contract's refund
-event back to confirm it (listed under "not done" for M7).
+### Confirming a reported refund or sweep
+
+The operator runs `refund` or `sweep` on chain and reports the transaction. Before Manivard records it, it reads that
+transaction from the RPC (`getTransaction`, then the deposit contract's own events with `getEvents`) and requires:
+for a refund, a `refunded` event with this deposit's `deposit_ref`, its asset contract, its sender as recipient and its
+exact amount; for a sweep, a `swept` event for the asset and the exact amount. A transaction that is not found, failed or
+holds the wrong event is refused with a 422 and nothing is written (`internal/chainread`, `TestConfirm`,
+`TestConfirmAgainstChain`). The check depends on the RPC node's event retention (about seven days on SDF's testnet RPC): an
+older transaction cannot be confirmed and is refused. A server built without a confirmer records the hash as given.
+
+The console has a Treasury page (`/ops/treasury`, keyboard `g s`, API `GET /v1/treasury`): per asset, what the contract
+holds in the journal, what customers are owed, what is held or quarantined, what has been swept and what a sweep may
+take, with the sweep command and a form to record it. It does not sign anything: the admin key stays with the operator.
 
 ### The hosted shop
 
@@ -314,12 +325,19 @@ pointing at the two hosted apps), so they are in the hosted database; the hosted
 | Case | Hosted order | Transactions |
 |---|---|---|
 | 1. Success | KK-1001, 2 XLM, `paid` | payment [`ba030bae…`](https://stellar.expert/explorer/testnet/tx/ba030bae5962ae05fdcbf6055a43760e686cffe358c00c8494ba11f9649be22d) |
-| 2. Quarantine and refund | KK-1002, 2 `TRAP`, `refunded` | payment [`f5965003…`](https://stellar.expert/explorer/testnet/tx/f5965003b23bb81ec7cfc7ff01e44643aa99d45e05d3b3d4497443b497f492ef), refund [`b9353f03…`](https://stellar.expert/explorer/testnet/tx/b9353f038d18fc808c7f6a2802b0322a3496480477c6615399dad0d4e9aa6889) |
+| 2. Quarantine and refund | KK-1002, 2 `TRAP`, `refunded` | payment [`f5965003…`](https://stellar.expert/explorer/testnet/tx/f5965003b23bb81ec7cfc7ff01e44643aa99d45e05d3b3d4497443b497f492ef), refund [`b02e82c7…`](https://stellar.expert/explorer/testnet/tx/b02e82c7479c936aa4de528f523eebc911c9de39e416813bb97bb1136ff2d101) |
 | 3. Webhook down, then recovered | KK-1003, 2 XLM, `paid` after recovery | payment [`eb3ad645…`](https://stellar.expert/explorer/testnet/tx/eb3ad6451c3c82549f7a6fa9bf71d35ca2bf8fd239e23215e864d74099e4bded) |
 | Sweep | 4 XLM to the treasury, recorded | [`c5946f74…`](https://stellar.expert/explorer/testnet/tx/c5946f74a220593d06384f86786cf267a9329f5e941474cc0ec6d57b81a11fbd) |
 
 The shop's orders are lost if its machine restarts, but the hosted Manivard keeps every intent, deposit, task and
 journal entry above.
+
+Correction: the first versions of the demo scripts read the wrong 64-character string out of the Stellar CLI's output
+as the refund transaction, so the refund of the hosted order KK-1002 (deposit 6) is recorded in the hosted journal under
+a hash that is not a transaction (`b9353f03…`); the real refund is the transaction linked above. The journal is
+append-only, so the record is left as it is. The scripts now read the hash from the CLI's `tx/` link, and Manivard
+checks a reported refund or sweep against the contract's own events before it records one (see "Confirming a
+reported refund or sweep").
 
 ## Path to production (mainnet)
 

@@ -65,7 +65,7 @@ The state update is conditional (`WHERE state = from`), so two workers racing on
 | `credit_failed` | `reconciliation_required` | reconciler | the retry limit is reached |
 | `held` | `credit_pending` | operator | an authorised review releases it; who and why are recorded |
 | `quarantined` | `credit_pending` | operator | an authorised review overrides Umbra; who and why are recorded |
-| `quarantined` | `refunded` | operator | the contract's `refund` for this `deposit_ref` succeeded on chain; the operator reports the transaction with `POST /v1/deposits/{id}/refund` (`{operator, refund_tx}`), and Manivard does not yet read the contract event back |
+| `quarantined` | `refunded` | operator | the contract's `refund` for this `deposit_ref` succeeded on chain; the operator reports the transaction with `POST /v1/deposits/{id}/refund` (`{operator, refund_tx}`), and Manivard confirms the transaction on chain first: a `refunded` event with this `deposit_ref`, asset, recipient and amount (`internal/chainread`) |
 | `unattributed` | `reconciliation_required` | reconciler | opened for a person |
 | `held` | `reconciliation_required` | reconciler | opened for a person |
 | `quarantined` | `reconciliation_required` | reconciler | opened for a person |
@@ -266,9 +266,9 @@ delivery was retried and delivered". [`TestCreditedNotDelivered`]
 
 ## 11. What is not built yet
 
-- Reading the contract's `refund` and `sweep` events back into the lifecycle. The `refunded` transition and the
-  sweep entry exist and are tested; the operator runs both on chain with the Stellar CLI and reports the transaction
-  (`POST /v1/deposits/{id}/refund`, `POST /v1/treasury/sweeps`), and Manivard records the hash as given.
+- Following the contract's `refund` and `sweep` events as they happen. The operator runs both on chain with the Stellar CLI
+  and reports the transaction (`POST /v1/deposits/{id}/refund`, `POST /v1/treasury/sweeps`); Manivard confirms it against
+  the contract's events before recording it, but a refund or sweep nobody reports is found only by the chain balance check.
 - Re-reading the chain's events to find a deposit the watcher missed (only balances are compared).
 - Authentication on `/v1`, except that `MANIVARD_OPERATOR_TOKEN`, when set, guards recording a refund or a sweep. The rest of the API is open, which is acceptable on testnet only: anyone who can reach it can read
   deposits and add webhook subscriptions.

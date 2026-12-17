@@ -65,6 +65,7 @@ internal/ledger/          Postgres store, migrations, append-only journal and ba
 internal/deposits/        intents (payment intents, matching, expiry) and lifecycle (the state machine)
 internal/events/          transactional outbox and dispatcher
 internal/reconciliation/  chain vs observed vs recorded vs credited vs delivered; typed tasks
+internal/chainread/       reads the contract's balance and confirms refund and sweep transactions from the RPC
 internal/intelligence/    anomalies, explanations, tools (read-only catalogue); optional
 internal/api/             HTTP API (/v1/payment-intents, deposits, decisions, webhook-subscriptions) and console API
 internal/umbra/           verdict engine (credit / hold / quarantine / refund), versioned policies, decision records

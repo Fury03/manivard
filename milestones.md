@@ -238,8 +238,8 @@ result here.
 - `examples/marketplace`: a small separate shop (its own name), built on the Go SDK: checkout creates an intent,
   shows the W- address and QR, receives webhooks, marks the order paid. A switch to take its webhook endpoint down.
 - The three demo cases scripted end to end (`scripts/demo-*.sh`) so a judge can run each one.
-- Sweep through the lifecycle: the operator reports the sweep (`POST /v1/treasury/sweeps`; a button and a scheduler
-  are not built) and Manivard posts its journal entry and a `treasury.swept` event; the on-chain `get_safety` gate still refuses flagged assets.
+- Sweep through the lifecycle: the operator reports the sweep (`POST /v1/treasury/sweeps`, or the console's Treasury
+  page; a scheduler is not built), Manivard confirms it against the contract's `swept` event, and posts its journal entry and a `treasury.swept` event; the on-chain `get_safety` gate still refuses flagged assets.
 
 **Done when**
 - [x] Case 1 success, case 2 quarantine and refund, case 3 webhook down then recovered, each with testnet tx hashes
