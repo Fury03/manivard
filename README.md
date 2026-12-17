@@ -9,7 +9,34 @@ detects each deposit and attributes it by its id; **Umbra** checks it against a 
 and Assay's asset safety evidence, and decides credit, hold, quarantine or refund; an append-only, balanced journal
 credits it exactly once; and payment intents give each order its own `W...` address and say when it is paid.
 
-*Intelligent deposit infrastructure: observe, attribute, evaluate, reconcile, understand, orchestrate.*
+Deposit infrastructure in six steps: observe, attribute, evaluate, reconcile, understand, orchestrate.
+
+**Hosted demo (testnet):** [Manivard](https://manivard.fly.dev) (console and top-up page) and the demo marketplace
+[Kettle & Kiln](https://kettle-and-kiln.fly.dev). Both run on Stellar testnet with no real money.
+
+| Case | What happens | Run it |
+|---|---|---|
+| 1. Success | A shop order gets its own `W...` address; a payment credits once and the shop marks the order paid | `scripts/demo-success.sh` |
+| 2. Quarantine and refund | An asset whose issuer can claw back is quarantined by Umbra, then refunded on chain | `scripts/demo-quarantine-refund.sh` |
+| 3. Webhook down, then recovered | The shop's endpoint fails; the credit stands, retries and a task follow, and the order is paid after recovery | `scripts/demo-webhook-recovery.sh` |
+
+Transactions for each case are listed under "The three demo cases" and "The hosted shop" below.
+
+## How to run
+
+You need Docker. No keys and no `.env` file: the deposit contract is already deployed on testnet.
+
+```bash
+docker compose up --build        # Manivard :8080, Kettle & Kiln :8081, Assay :8090, Postgres
+scripts/seed-demo.sh             # waits for the stack, creates a demo account, prints its W... address
+```
+
+Open http://localhost:8080 for the console and top-up page and http://localhost:8081 for the shop (demo login
+`buyer@kettle-and-kiln.example` / `kettle-demo`). Send testnet XLM to a `W...` address and the deposit appears live.
+The three demo cases also need the Stellar CLI and funded testnet keys (see "The three demo cases"). The compose file
+and its Dockerfiles have been checked with `docker compose config`; the image builds were not run in the environment
+where this was written, because its network blocks the build containers from reaching the Go module proxy, so run
+`docker compose up --build` once and report anything that fails. Without Docker, see "Running the watcher".
 
 | | What it does | Where |
 |---|---|---|
@@ -17,7 +44,7 @@ credits it exactly once; and payment intents give each order its own `W...` addr
 | Attribute | Identify the customer and the payment (the `W...` address carries the id) | `internal/address`, `internal/deposits` |
 | Evaluate | Umbra applies an acceptance policy to evidence; it explains which requirement decided | `internal/umbra`, [docs/umbra.md](docs/umbra.md) |
 | Reconcile | Keep an append-only, balanced record and re-drive failures safely | `internal/ledger`, `internal/reconciliation` |
-| Understand | Explain anomalies and decisions (planned, optional, read-only) | not built yet |
+| Understand | Explain anomalies and decisions (optional, read-only) | `internal/intelligence`, [docs/intelligence.md](docs/intelligence.md) |
 | Orchestrate | Signed, retried webhooks for the application's own backend | `internal/events`, `sdk/go` |
 
 It is built for developers: an API and a Go SDK first, with the operator console for the people running the
@@ -65,7 +92,7 @@ Status: early. Working on testnet:
   (`sdk/go`); see "Webhooks and the Go SDK".
 
 Does not work yet: free-form questions and rewording have only been run against a stand-in model API (no key has been used), reconciliation covers three mismatches (see `docs/deposit-lifecycle.md` section 10; the chain check compares balances and does not re-read events), and `/v1` has no authentication except for recording refunds and sweeps. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
-states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
+states live; refunds and sweeps are run by the operator on chain and recorded in the console, which holds no keys. The contract is not audited; see
 [docs/security.md](docs/security.md).
 
 ## On testnet
@@ -249,7 +276,7 @@ them from those issuers, so a visitor needs no wallet. On Dec 16 account 10003 r
 and [look-alike USDC](https://stellar.expert/explorer/testnet/tx/ab9e1efc4dfe8bd149f2f95b836c2ff9d5227a6169c3cfaaf06922c0a323d6a0);
 both were quarantined with their reasons, about 4 s after the click. Sends are spaced 5 s apart, one at a time.
 
-Not built yet: the Refund and Sweep buttons (M6). The rest of the JSON API is `GET /api/config`,
+The console records a refund or a sweep after the operator has run it on chain (deposit detail and the Treasury page); it never signs. The rest of the JSON API is `GET /api/config`,
 `POST /api/users`, `GET /api/users/{id}`, `GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`),
 `POST /api/demo/send` and `GET /api/qr?data=`.
 
@@ -352,8 +379,10 @@ receives its signed webhooks at `/hooks/manivard`.
 On Dec 17 the first, much simpler version of the shop (in-memory orders) was run against the hosted Manivard with the
 three scripts, and the transactions below come from those runs. It was replaced the same day by the marketplace described above;
 the transactions are real and Manivard's, but the order numbers belong to the old shop. The scripts were then re-run
-against the new marketplace and a local Manivard on Dec 17 (all three passed); the new marketplace has not yet been
-deployed and re-run against the hosted pair.
+against the new marketplace and a local Manivard on Dec 17 (all three passed). The new marketplace was then deployed and
+run against the hosted Manivard: case 1 (payment [`9e302c9a…`](https://stellar.expert/explorer/testnet/tx/9e302c9a9a8b2aac85321e50d64104dcb4dcac3d426ba9b2739ccba60883648e), order `paid`) and case 3 (payment
+[`ac31d5b3…`](https://stellar.expert/explorer/testnet/tx/ac31d5b3b12ec2af15601a32dc5058aaf2d909a91c5cd7d5906af52a373569a2), order `paid` after recovery). Case 2 has not been re-run on the hosted pair with the new
+marketplace, because recording its refund needs the hosted operator token; the case 2 hashes above are from the old shop.
 
 | Case | Old shop's order | Transactions |
 |---|---|---|
@@ -363,7 +392,6 @@ deployed and re-run against the hosted pair.
 | Sweep | 4 XLM to the treasury, recorded | [`c5946f74…`](https://stellar.expert/explorer/testnet/tx/c5946f74a220593d06384f86786cf267a9329f5e941474cc0ec6d57b81a11fbd) |
 
 The hosted Manivard runs with `MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute.
-journal entry above.
 
 After the on-chain confirmation was added, the hosted pair ran case 1 (order KK-DKFTE, payment [`40d91c95…`](https://stellar.expert/explorer/testnet/tx/40d91c954ad71499cbda197bc9937f1fe3602468ed6ff700043c02c90cfb1d77)), case 2 (KK-Z6JQX, payment [`7c1f0134…`](https://stellar.expert/explorer/testnet/tx/7c1f013493564f59bc4fcac7e3e97124aaa44d2e87aa45d3ade3c0158f87c485), refund [`8e69cb82…`](https://stellar.expert/explorer/testnet/tx/8e69cb82d2b22c3ad95d5c155c25495976e8ed3c5f3b4befebeae77f84ca0fbf)) and a sweep ([`2db1e707…`](https://stellar.expert/explorer/testnet/tx/2db1e707a1baf3556f5991ef340afd6f2f29d74c4471521ae5e371218ddae229)); each refund and sweep was recorded only after Manivard read its event from the chain.
 
