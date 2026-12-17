@@ -1,0 +1,59 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}Kettle &amp; Kiln</title>
+<meta name="description" content="Kettle &amp; Kiln is a marketplace for independent makers: ceramics, kitchen, textiles, bags, stationery and candles.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/shop.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+{{if .Demo}}<div class="demo-note">Demo marketplace: the sellers and products are fictional and payments run on the Stellar test network. <a href="/about">How it works</a></div>{{end}}
+  <div class="wrap bar">
+    <a class="logo" href="/">Kettle &amp; Kiln</a>
+    <form class="search" action="/shop" role="search">
+      <input type="search" name="q" placeholder="Search the shop" aria-label="Search the shop">
+      <button type="submit">Search</button>
+    </form>
+    <nav class="nav" aria-label="Account">
+      {{if .User}}
+        {{if eq .User.Role "seller"}}<a href="/seller">Seller workspace</a>
+        {{else if eq .User.Role "admin"}}<a href="/admin">Admin</a>
+        {{else}}<a href="/account">Orders</a>{{end}}
+        <form method="post" action="/logout"><button type="submit">Sign out</button></form>
+      {{else}}
+        <a href="/login">Sign in</a>
+        <a href="/sell">Sell with us</a>
+      {{end}}
+      <a href="/cart">Cart{{if .CartCount}}<span class="count" aria-label="{{.CartCount}} items">{{.CartCount}}</span>{{end}}</a>
+    </nav>
+  </div>
+  <div class="cats"><div class="wrap"><ul aria-label="Categories">
+    <li><a href="/shop"{{if eq .Path "/shop"}} aria-current="page"{{end}}>Everything</a></li>
+    {{range .Categories}}<li><a href="/shop/{{.Slug}}"{{if eq $.Path (printf "/shop/%s" .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>{{end}}
+    <li><a href="/sellers"{{if eq .Path "/sellers"}} aria-current="page"{{end}}>Our sellers</a></li>
+  </ul></div></div>
+</header>
+<main id="main">
+  {{if .Msg}}<div class="wrap"><p class="notice" role="status">{{.Msg}}</p></div>{{end}}
+  {{if .Err}}<div class="wrap"><p class="notice err" role="alert">{{.Err}}</p></div>{{end}}
+  {{template "content" .}}
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="logo" href="/">Kettle &amp; Kiln</a><p class="muted small">A marketplace for independent makers. Every order is split by seller, and each seller ships their own parcel.</p></div>
+      <div><h2>Shop</h2><ul>{{range .Categories}}<li><a href="/shop/{{.Slug}}">{{.Name}}</a></li>{{end}}</ul></div>
+      <div><h2>Help</h2><ul><li><a href="/help">Help and contact</a></li><li><a href="/delivery">Delivery</a></li><li><a href="/refunds">Refunds</a></li><li><a href="/account">Your orders</a></li></ul></div>
+      <div><h2>Sell</h2><ul><li><a href="/sell">Open a shop</a></li><li><a href="/fees">Fees</a></li><li><a href="/about">About</a></li><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul></div>
+    </div>
+    <p class="fine">Prices are in US dollars and are paid with {{.Code}} on Stellar, checked by Manivard. {{if .Demo}}This is a demonstration: sellers, products and prices are made up, and no goods are shipped.{{end}}</p>
+  </div>
+</footer>
+</body>
+</html>{{end}}

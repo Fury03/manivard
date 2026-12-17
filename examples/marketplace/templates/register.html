@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="narrow section">
+  <h1>Create an account</h1>
+  <form method="post" action="/register" novalidate>
+    <input type="hidden" name="next" value="{{.Next}}">
+    <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" value="{{.Name}}" required>{{with index .Errors "name"}}<div class="error">{{.}}</div>{{end}}</div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" value="{{.Email}}" required>{{with index .Errors "email"}}<div class="error">{{.}}</div>{{end}}</div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required><div class="hint">At least 8 characters.</div>{{with index .Errors "password"}}<div class="error">{{.}}</div>{{end}}</div>
+    <button class="btn primary" type="submit">Create account</button>
+  </form>
+  <p class="muted">Already have one? <a href="/login">Sign in</a>.</p>
+</div>
+{{end}}

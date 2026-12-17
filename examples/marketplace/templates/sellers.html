@@ -1,0 +1,11 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Our sellers</h1></div>
+  <p class="muted prose">Each shop is run by its owner. Sellers are approved by the marketplace team before they can list anything.</p>
+  {{if .Rows}}{{range .Rows}}<article class="maker">
+    <div><h2><a href="/s/{{.Slug}}">{{.Name}}</a></h2><p class="muted">{{.Location}}{{if .Verified}} · Verified seller{{end}} · {{.Count}} {{if eq .Count 1}}item{{else}}items{{end}}</p><p>{{.Tagline}}</p></div>
+    <div class="thumbs">{{range .Cards}}<a href="/p/{{.Slug}}"><img src="{{thumb .ImageID .Art .ArtColor}}" alt="{{.Title}}" width="300" height="300" loading="lazy"></a>{{end}}</div>
+  </article>{{end}}
+  {{else}}<div class="empty"><strong>No sellers yet.</strong><p class="muted">Shops appear here once the marketplace team approves them.</p><a class="btn" href="/sell">Open a shop</a></div>{{end}}
+</div>
+{{end}}

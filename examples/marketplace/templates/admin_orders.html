@@ -1,0 +1,15 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "adminnav" .}}
+  <div><div class="head"><h1>Orders</h1><a href="/admin/orders{{if .Attention}}?show=all{{end}}">{{if .Attention}}Show all orders{{else}}Show only those needing attention{{end}}</a></div>
+  {{if .Rows}}{{range .Rows}}<section class="parcel">
+    <header><strong>{{.ID}}</strong><span>{{template "status" .Status}}{{if .Flag}} · {{template "flag" .Flag}}{{end}}</span></header>
+    <p class="small muted">{{.ShipName}} · {{.Email}} · {{money .TotalCents}} · {{.Amount}} {{$.Code}} · placed {{datetime .CreatedAt}}</p>
+    {{range .Parts}}<p class="small">{{.SellerName}}: {{template "status" .Status}}{{if .RefundRef}} <span class="mono">{{.RefundRef}}</span>{{end}}</p>
+      {{if eq .Status "refund_pending"}}<form class="inline-form" method="post" action="/admin/orders/{{.OrderID}}"><input type="hidden" name="do" value="refunded"><input type="hidden" name="part" value="{{.ID}}">
+        <div class="field"><label for="ref{{.ID}}">Refund reference, such as the transaction hash</label><input id="ref{{.ID}}" name="ref" type="text" required></div><button class="btn small primary" type="submit">Record refund of {{money .TotalCents}}</button></form>{{end}}{{end}}
+    {{if .Flag}}<form method="post" action="/admin/orders/{{.ID}}"><input type="hidden" name="do" value="clear"><button class="btn small" type="submit">Mark flag as handled</button></form>{{end}}
+  </section>{{end}}
+  {{else}}<div class="empty"><strong>{{if .Attention}}Nothing needs attention.{{else}}No orders yet.{{end}}</strong></div>{{end}}</div>
+</div>
+{{end}}

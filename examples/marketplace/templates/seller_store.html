@@ -1,0 +1,17 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div><h1>Store details</h1>
+    <form method="post" action="/seller/store" novalidate>
+      <div class="field"><label for="name">Shop name</label><input id="name" name="name" type="text" value="{{index .Values "name"}}" required>{{with index .Errors "name"}}<div class="error">{{.}}</div>{{end}}</div>
+      <div class="field"><label for="tagline">Tagline</label><input id="tagline" name="tagline" type="text" value="{{index .Values "tagline"}}" maxlength="120"></div>
+      <div class="field"><label for="location">Location</label><input id="location" name="location" type="text" value="{{index .Values "location"}}"></div>
+      <div class="field"><label for="about">About</label><textarea id="about" name="about" required>{{index .Values "about"}}</textarea>{{with index .Errors "about"}}<div class="error">{{.}}</div>{{end}}</div>
+      <div class="field"><label for="contact">Contact email</label><input id="contact" name="contact" type="email" value="{{index .Values "contact"}}"></div>
+      <div class="field"><label for="accent">Shop colour</label><input id="accent" name="accent" type="color" value="{{index .Values "accent"}}"></div>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+    <p class="small muted">Your shop is {{.S.Status}}{{if .S.Verified}} and verified{{else}} and not yet verified. The marketplace team verifies shops after checking them{{end}}.</p>
+  </div>
+</div>
+{{end}}

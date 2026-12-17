@@ -1,0 +1,31 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Pay for order {{.O.ID}}</h1><span id="pay-status" role="status" data-status-url="/pay/{{.O.ID}}/status" data-status="{{.O.Status}}">{{template "status" .O.Status}}</span></div>
+  <div class="two">
+    <div>
+      {{if eq .O.Status "expired"}}<div class="notice err"><strong>The payment window closed.</strong> The items were put back on sale and nothing was charged. If you already sent a payment, it will be checked and returned or matched; see the order timeline.</div>
+      {{else if eq .O.Status "cancelled"}}<div class="notice"><strong>This order was cancelled.</strong> <a href="/shop">Back to the shop</a></div>
+      {{else if eq .O.Status "verifying"}}<div class="notice"><strong>Your payment arrived and is being checked.</strong> This usually takes under a minute. You can leave this page; the order page updates itself.</div>{{end}}
+      {{if .Open}}
+      <p class="muted">Send exactly this amount, in {{$.Code}}, to the address below. It is made for this order alone.</p>
+      <p class="amount" id="amt">{{.O.Amount}} {{$.Code}}</p>
+      <p class="small muted">{{money .O.TotalCents}}{{if .O.Rate}} at {{.O.Rate}}{{end}}. Pay before {{datetime .O.ExpiresAt}}.</p>
+      <div class="label">Payment address</div>
+      <div class="address" id="addr" aria-label="Payment address">{{range groups .O.PayAddress}}<span>{{.}}</span>{{end}}</div>
+      <p><button class="btn" type="button" data-copy="{{.O.PayAddress}}">Copy address</button> <button class="btn" type="button" data-copy="{{.O.Amount}}">Copy amount</button></p>
+      {{if .CLI}}<details class="fold"><summary>Pay from the command line</summary><div class="cmd"><pre>{{.CLI}}</pre></div><button class="btn small" type="button" data-copy="{{.CLI}}">Copy command</button></details>{{end}}
+      <p class="small muted">Only send {{$.Code}} on the Stellar network. Other assets are held for review, not credited.</p>
+      <form method="post" action="/account/orders/{{.O.ID}}/cancel"><button class="linkbtn small" type="submit">Cancel this order</button></form>
+      {{end}}
+      <h2>What has happened</h2>
+      <ol class="timeline" id="timeline">{{range .Events}}<li><time>{{datetime .At}}</time>{{.Text}}</li>{{else}}<li>Order placed.</li>{{end}}</ol>
+    </div>
+    <aside class="aside">
+      {{if .Open}}<img class="qr" src="/qr?data={{.O.PayAddress}}" alt="QR code of the payment address" width="220" height="220">{{end}}
+      <h2>Order {{.O.ID}}</h2>
+      {{range .Parts}}<p class="small"><strong>{{.SellerName}}</strong></p><ul class="lines">{{range .Items}}<li><img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="64" height="64"><div><div class="name">{{.Title}}</div><div class="muted small">{{.VariantName}} × {{.Qty}}</div></div><div>{{money (mul .UnitCents .Qty)}}</div></li>{{end}}</ul>{{end}}
+      <div class="sum"><div><span>Items</span><span>{{money .O.SubtotalCents}}</span></div><div><span>Delivery</span><span>{{money .O.DeliveryCents}}</span></div><div class="total"><span>Total</span><span>{{money .O.TotalCents}}</span></div></div>
+    </aside>
+  </div>
+</div>
+{{end}}

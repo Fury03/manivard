@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="wrap shop-layout">
+  <aside class="filters" aria-label="Filters">
+    <button type="button" class="btn small only-mobile" data-toggle=".desk-filters" aria-expanded="false">Filters and sorting</button>
+    <form class="desk-filters" method="get" action="{{if .Category}}/shop/{{.Category}}{{else}}/shop{{end}}">
+      <h2>Search</h2>
+      <div class="field"><label class="sr" for="q">Search</label><input id="q" type="search" name="q" value="{{.Q}}"></div>
+      <h2>Seller</h2>
+      <div class="field"><label class="sr" for="seller">Seller</label>
+        <select id="seller" name="seller"><option value="">All sellers</option>{{range .Sellers}}<option value="{{.Slug}}"{{if eq $.Seller .Slug}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+      <h2>Price (USD)</h2>
+      <div class="row2">
+        <div class="field"><label for="min">From</label><input id="min" type="number" name="min" min="0" step="1" value="{{.Min}}" inputmode="numeric"></div>
+        <div class="field"><label for="max">To</label><input id="max" type="number" name="max" min="0" step="1" value="{{.Max}}" inputmode="numeric"></div>
+      </div>
+      <div class="check field"><input id="stock" type="checkbox" name="stock" value="1"{{if .Stock}} checked{{end}}><label for="stock">In stock only</label></div>
+      <h2>Sort</h2>
+      <div class="field"><label class="sr" for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value=""{{if eq .Sort ""}} selected{{end}}>Newest</option>
+          <option value="popular"{{if eq .Sort "popular"}} selected{{end}}>Most bought</option>
+          <option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>Price, low to high</option>
+          <option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>Price, high to low</option>
+        </select></div>
+      <button class="btn primary" type="submit">Apply</button>
+      {{if .Filtered}}<a class="btn" href="{{if .Category}}/shop/{{.Category}}{{else}}/shop{{end}}">Clear</a>{{end}}
+    </form>
+  </aside>
+  <div>
+    <div class="results-bar"><h1>{{.Title}}</h1><span class="muted" role="status">{{.Total}} {{if eq .Total 1}}item{{else}}items{{end}}{{if .Q}} for “{{.Q}}”{{end}}</span></div>
+    {{if .Cards}}<h2 class="sr">Results</h2>{{template "cards" .Cards}}
+    {{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
+      {{if gt .Page 1}}<a class="btn" href="{{.Prev}}">Previous</a>{{else}}<span></span>{{end}}
+      <span class="muted">Page {{.Page}} of {{.Pages}}</span>
+      {{if lt .Page .Pages}}<a class="btn" href="{{.Next}}">Next</a>{{else}}<span></span>{{end}}
+    </nav>{{end}}
+    {{else}}<div class="empty"><strong>Nothing matches{{if .Q}} “{{.Q}}”{{end}}.</strong><p class="muted">{{if .Filtered}}Try a shorter search, or clear the filters.{{else}}No one has listed anything here yet.{{end}}</p>{{if .Filtered}}<a class="btn" href="/shop">Clear filters</a>{{end}}</div>{{end}}
+  </div>
+</div>
+{{end}}

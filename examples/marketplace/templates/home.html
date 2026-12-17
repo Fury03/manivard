@@ -1,0 +1,45 @@
+{{define "content"}}
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <p class="tag">Independent makers</p>
+      <h1>Things made by hand, sent by the people who made them.</h1>
+      <p class="lede">Kettle &amp; Kiln brings six small studios into one basket. Order from several at once; each ships its own parcel and you follow every one.</p>
+      <div class="actions"><a class="btn primary" href="/shop">Browse the shop</a><a class="btn" href="/sellers">Meet the sellers</a></div>
+    </div>
+    {{if .Popular}}<div class="collage">
+      {{range $i, $c := .Popular}}{{if lt $i 3}}<figure><img src="{{thumb $c.ImageID $c.Art $c.ArtColor}}" alt="" width="400" height="400"><figcaption><span>{{$c.Title}}</span><span>{{money $c.PriceCents}}</span></figcaption></figure>{{end}}{{end}}
+    </div>{{end}}
+  </section>
+</div>
+<section class="section"><div class="wrap">
+  <div class="head"><h2>Shop by category</h2></div>
+  <div class="cat-tiles">{{range .Categories}}<a href="/shop/{{.Slug}}"><strong>{{.Name}}</strong><span>Browse</span></a>{{end}}</div>
+</div></section>
+{{if .Popular}}<section class="section"><div class="wrap">
+  <div class="head"><h2>Most bought</h2><a href="/shop?sort=popular">See all by popularity</a></div>
+  {{template "cards" .Popular}}
+</div></section>{{end}}
+{{if .Featured}}<section class="section"><div class="wrap">
+  <div class="head"><h2>From the studios</h2><a href="/sellers">All sellers</a></div>
+  {{range .Featured}}<article class="maker">
+    <div><h3><a href="/s/{{.Slug}}">{{.Name}}</a></h3><p class="muted">{{.Location}}</p><p>{{.Tagline}}</p><a href="/s/{{.Slug}}">Visit the shop</a></div>
+    <div class="thumbs">{{range .Cards}}<a href="/p/{{.Slug}}"><img src="{{thumb .ImageID .Art .ArtColor}}" alt="{{.Title}}" width="300" height="300" loading="lazy"></a>{{end}}</div>
+  </article>{{end}}
+</div></section>{{end}}
+{{if .Gifts}}<section class="section"><div class="wrap">
+  <div class="head"><h2>Under $30</h2><a href="/shop?max=30&amp;sort=price_asc">See all</a></div>
+  {{template "cards" .Gifts}}
+</div></section>{{end}}
+{{if .Fresh}}<section class="section"><div class="wrap">
+  <div class="head"><h2>New this week</h2><a href="/shop">See everything</a></div>
+  {{template "cards" .Fresh}}
+</div></section>{{end}}
+<section class="section"><div class="wrap">
+  <ul class="info-list">
+    <li><b>Delivery</b><span>Each seller ships its own parcel. Standard delivery is free over {{freeOver}} per seller. <a href="/delivery">Details</a></span></li>
+    <li><b>Payment</b><span>You pay once, in {{.Code}} on Stellar. Your order stays unpaid until the payment is confirmed, never on a screenshot. <a href="/about">How</a></span></li>
+    <li><b>Refunds</b><span>Cancel before an item ships. <a href="/refunds">Read the policy</a></span></li>
+  </ul>
+</div></section>
+{{end}}

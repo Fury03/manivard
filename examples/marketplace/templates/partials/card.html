@@ -1,0 +1,8 @@
+{{define "card"}}<li class="card">
+  <div class="pic"><img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="400" height="400" loading="lazy"></div>
+  <h3><a href="/p/{{.Slug}}">{{.Title}}</a></h3>
+  <div class="by"><a href="/s/{{.SellerSlug}}">{{.SellerName}}</a></div>
+  {{if .Rating}}<div class="stars" aria-label="Rated {{avg .Rating}} of 5 from {{.Reviews}} reviews"><span aria-hidden="true">{{stars (deref64f .Rating)}}</span> <span class="muted small">{{.Reviews}}</span></div>{{end}}
+  <div class="price">{{money .PriceCents}}{{if not .InStock}} <span class="sold">· Sold out</span>{{end}}</div>
+</li>{{end}}
+{{define "cards"}}<ul class="grid">{{range .}}{{template "card" .}}{{end}}</ul>{{end}}

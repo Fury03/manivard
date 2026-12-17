@@ -1,0 +1,20 @@
+{{define "content"}}
+<div class="narrow section">
+  <h1>Sign in</h1>
+  {{if .Error}}<p class="notice err" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" value="{{.Email}}" required></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+  <p class="muted">New here? <a href="/register{{if .Next}}?next={{.Next}}{{end}}">Create an account</a>. Want to sell? <a href="/sell">Open a shop</a>.</p>
+  {{if .Demo}}<section class="section"><h2>Demo accounts</h2>
+    <p class="small muted">This is a demonstration site, so the sign-in details are shown. They only open made-up accounts.</p>
+    <dl class="facts">
+      <dt>Buyer</dt><dd class="mono">buyer@kettle-and-kiln.example</dd>
+      <dt>Seller</dt><dd class="mono">maker@kettle-and-kiln.example</dd>
+      <dt>Password</dt><dd class="mono">{{.DemoPassword}}</dd>
+    </dl></section>{{end}}
+</div>
+{{end}}

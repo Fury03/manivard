@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Your orders</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{if .Rows}}<div class="table-wrap" tabindex="0"><table>
+    <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Parcels</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
+    <tbody>{{range .Rows}}<tr>
+      <td><a href="/account/orders/{{.ID}}">{{.ID}}</a></td><td>{{date .CreatedAt}}</td>
+      <td>{{range .Parts}}<div>{{.SellerName}} · {{template "status" .Status}}</div>{{end}}</td>
+      <td class="num">{{money .TotalCents}}</td>
+      <td>{{template "status" .Status}}{{if .Flag}}<div>{{template "flag" .Flag}}</div>{{end}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<div class="empty"><strong>No orders yet.</strong><p class="muted">When you place an order it shows here, with a status for each seller's parcel.</p><a class="btn primary" href="/shop">Browse the shop</a></div>{{end}}
+</div>
+{{end}}

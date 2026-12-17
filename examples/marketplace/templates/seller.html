@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="wrap">
+  <section class="section">
+    {{if ne .S.Status "approved"}}<p class="notice">This shop is {{.S.Status}} and not public.</p>{{end}}
+    <p class="tag">{{.S.Location}}</p>
+    <h1>{{.S.Name}}</h1>
+    <p class="lede muted prose">{{.S.Tagline}}</p>
+    <p class="prose">{{.S.About}}</p>
+    <p class="small muted">{{if .S.Verified}}Verified seller · {{end}}Contact: <a href="mailto:{{.S.ContactEmail}}">{{.S.ContactEmail}}</a>{{if .S.Seeded}} · Demo shop with made-up products{{end}}</p>
+  </section>
+  <section class="section">
+    <div class="head"><h2>{{.Total}} {{if eq .Total 1}}item{{else}}items{{end}}</h2><a href="/shop?seller={{.S.Slug}}">Filter and sort</a></div>
+    {{if .Cards}}{{template "cards" .Cards}}{{else}}<div class="empty"><strong>Nothing listed yet.</strong><p class="muted">This shop has no published items.</p></div>{{end}}
+  </section>
+</div>
+{{end}}

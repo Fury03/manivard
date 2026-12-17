@@ -1,0 +1,39 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <div class="head"><h1>{{if .P}}{{.P.Title}}{{else}}New product{{end}}</h1><a href="/seller/products">All products</a></div>
+    {{if .P}}<p>{{if eq .P.Status "published"}}<span class="st st-ok">Published</span>{{else if eq .P.Status "hidden"}}<span class="st st-attn">Hidden by the marketplace</span>{{else}}<span class="st st-wait">Draft</span>{{end}}
+      {{if eq .P.Status "published"}}<a href="/p/{{.P.Slug}}">View it</a>{{end}}</p>
+    {{if ne .P.Status "hidden"}}<form method="post" action="/seller/products/{{.P.ID}}/status">{{if eq .P.Status "published"}}<input type="hidden" name="to" value="draft"><button class="btn" type="submit">Unpublish</button>{{else}}<input type="hidden" name="to" value="published"><button class="btn primary" type="submit">Publish</button>{{end}}</form>{{end}}{{end}}
+    <form method="post" action="{{if .P}}/seller/products/{{.P.ID}}{{else}}/seller/products/new{{end}}" novalidate>
+      <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" value="{{index .Values "title"}}" required>{{with index .Errors "title"}}<div class="error">{{.}}</div>{{end}}</div>
+      <div class="row2">
+        <div class="field"><label for="category">Category</label><select id="category" name="category"><option value="">Choose</option>{{range .Categories}}<option value="{{.Slug}}"{{if eq (index $.Values "category") .Slug}} selected{{end}}>{{.Name}}</option>{{end}}</select>{{with index .Errors "category"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="price">Price in US dollars</label><input id="price" name="price" type="text" inputmode="decimal" value="{{index .Values "price"}}" required>{{with index .Errors "price"}}<div class="error">{{.}}</div>{{end}}</div>
+      </div>
+      <div class="field"><label for="description">Description</label><textarea id="description" name="description" required>{{index .Values "description"}}</textarea>{{with index .Errors "description"}}<div class="error">{{.}}</div>{{end}}</div>
+      <div class="field"><label for="specs">Details, one per line</label><textarea id="specs" name="specs">{{index .Values "specs"}}</textarea><div class="hint">For example size, material, care.</div></div>
+      {{if not .P}}<div class="row2">
+        <div class="field"><label for="art">Drawing to show until you add a photo</label><select id="art" name="art">{{range .Kinds}}<option value="{{.}}"{{if eq (index $.Values "art") .}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+        <div class="field"><label for="color">Colour</label><input id="color" name="color" type="color" value="{{index .Values "color"}}"></div></div>{{end}}
+      <fieldset><legend>Options and stock</legend>
+        <p class="small muted">Each option is something a buyer can pick, with its own stock. Leave the price empty to use the product price.</p>
+        {{with index .Errors "variants"}}<div class="error">{{.}}</div>{{end}}
+        <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Name</th><th scope="col">Stock</th><th scope="col">Own price (optional)</th></tr></thead><tbody>
+        {{range .Variants}}<tr><td><input type="hidden" name="v_id" value="{{.ID}}"><label class="sr" for="vn{{.ID}}">Option name</label><input id="vn{{.ID}}" name="v_name" type="text" value="{{.Name}}"></td><td><label class="sr" for="vs{{.ID}}">Stock</label><input id="vs{{.ID}}" name="v_stock" type="number" min="0" value="{{.Stock}}"></td><td><label class="sr" for="vp{{.ID}}">Own price</label><input id="vp{{.ID}}" name="v_price" type="text" inputmode="decimal" value="{{if .PriceCents}}{{printf "%.2f" (cents .PriceCents)}}{{end}}"></td></tr>{{end}}
+        {{range seq 2}}<tr><td><input type="hidden" name="v_id" value="0"><label class="sr" for="nn{{.}}">New option name</label><input id="nn{{.}}" name="v_name" type="text" placeholder="New option"></td><td><label class="sr" for="ns{{.}}">Stock</label><input id="ns{{.}}" name="v_stock" type="number" min="0" value="1"></td><td><label class="sr" for="np{{.}}">Own price</label><input id="np{{.}}" name="v_price" type="text" inputmode="decimal"></td></tr>{{end}}
+        </tbody></table></div>
+      </fieldset>
+      <button class="btn primary" type="submit">{{if .P}}Save changes{{else}}Save as draft{{end}}</button>
+    </form>
+    {{if .P}}<h2>Photos</h2>
+      {{if .Images}}<ul class="grid">{{range .Images}}<li class="card"><div class="pic"><img src="/img/{{.}}" alt="" width="300" height="300"></div>
+        <form method="post" action="/seller/products/{{$.P.ID}}/images/{{.}}/delete"><button class="linkbtn small" type="submit">Remove</button></form></li>{{end}}</ul>
+      {{else}}<p class="muted">No photos yet. Buyers see a drawing until you add one.</p>{{end}}
+      <form method="post" action="/seller/products/{{.P.ID}}/images" enctype="multipart/form-data" class="inline-form">
+        <div class="field"><label for="image">Add a photo (JPEG, PNG or WebP, up to 3 MB, up to 6 photos)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required></div>
+        <button class="btn" type="submit">Upload</button></form>{{end}}
+  </div>
+</div>
+{{end}}

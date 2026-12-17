@@ -1,0 +1,19 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div><h1>Finances</h1>
+    <p class="notice">Settlement to sellers is not built in this demonstration. These figures show what you have earned and what would be settled; no payout has been sent and none will be.</p>
+    <dl class="stats">
+      <div><dt>Sales</dt><dd>{{money .Stats.Sales}}<small>paid items, before fees</small></dd></div>
+      <div><dt>Marketplace fees</dt><dd>{{money .Stats.Fees}}<small>{{.Fee}}% of items</small></dd></div>
+      <div><dt>Pending</dt><dd>{{money .Stats.PendingSettlement}}<small>paid, not yet delivered</small></dd></div>
+      <div><dt>Ready to settle</dt><dd>{{money .Stats.ReadyToSettle}}<small>delivered orders</small></dd></div>
+      <div><dt>Refunded</dt><dd>{{money .Stats.Refunded}}</dd></div>
+    </dl>
+    <h2>By order</h2>
+    {{if .Rows}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col" class="num">Items</th><th scope="col" class="num">Fee</th><th scope="col" class="num">Delivery</th><th scope="col" class="num">You earn</th></tr></thead><tbody>
+    {{range .Rows}}<tr><td><a href="/seller/orders/{{.ID}}">{{.OrderID}}</a></td><td>{{template "status" .Status}}</td><td class="num">{{money .SubtotalCents}}</td><td class="num">-{{money .FeeCents}}</td><td class="num">{{money .DeliveryCents}}</td><td class="num">{{money .NetCents}}</td></tr>{{end}}</tbody></table></div>
+    {{else}}<div class="empty"><strong>No paid orders yet.</strong></div>{{end}}
+  </div>
+</div>
+{{end}}

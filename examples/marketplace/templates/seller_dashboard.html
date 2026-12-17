@@ -1,0 +1,22 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <h1>Dashboard</h1>
+    {{if eq .S.Status "pending"}}<p class="notice">Your shop is waiting for approval by the marketplace team. You can add products now; buyers see them once you are approved.</p>{{end}}
+    {{if eq .S.Status "suspended"}}<p class="notice err">Your shop is suspended, so buyers cannot see it. Contact <a href="/help">support</a>.</p>{{end}}
+    <dl class="stats">
+      <div><dt>To ship</dt><dd>{{.Stats.ToFulfil}}</dd></div>
+      <div><dt>Orders</dt><dd>{{.Stats.Orders}}</dd></div>
+      <div><dt>Sales</dt><dd>{{money .Stats.Sales}}<small>items, before fees</small></dd></div>
+      <div><dt>Listed items</dt><dd>{{.Stats.Listed}}</dd></div>
+      <div><dt>Low stock</dt><dd>{{.Stats.LowStock}}<small>options with 3 or fewer</small></dd></div>
+    </dl>
+    <h2>Needs you</h2>
+    {{if .Todo}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Deliver to</th><th scope="col" class="num">Total</th></tr></thead><tbody>
+      {{range .Todo}}<tr><td><a href="/seller/orders/{{.ID}}">{{.OrderID}}</a></td><td>{{template "status" .Status}}</td><td>{{.Order.ShipName}}, {{.Order.ShipCity}}</td><td class="num">{{money .TotalCents}}</td></tr>{{end}}</tbody></table></div>
+    {{else}}<div class="empty"><strong>Nothing to ship.</strong><p class="muted">Paid orders appear here the moment the payment is confirmed.</p></div>{{end}}
+    {{if .Low}}<h2>Running low</h2><ul class="info-list">{{range .Low}}<li><b><a href="/seller/products/{{.ID}}">{{.Title}}</a></b><span>{{range .Variants}}{{.Name}}: {{.Stock}} left. {{end}}</span></li>{{end}}</ul>{{end}}
+  </div>
+</div>
+{{end}}

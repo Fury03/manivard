@@ -1,0 +1,54 @@
+{{define "content"}}
+<div class="wrap">
+{{if .Draft}}<p class="notice">This listing is not public: it is {{.P.Status}}{{if ne .Seller.Status "approved"}} and the seller is {{.Seller.Status}}{{end}}. Only you and the marketplace team can see it.</p>{{end}}
+<div class="pdp">
+  <div class="gallery">
+    <div class="main"><img id="main-img" src="{{thumb (firstImage .Images) .P.Art .P.ArtColor}}" alt="{{.P.Title}}" width="800" height="800"></div>
+    {{if gt (len .Images) 1}}<div class="thumbs">{{range $i, $id := .Images}}<button type="button" data-img="/img/{{$id}}" aria-label="Photo {{add $i 1}}"{{if eq $i 0}} aria-current="true"{{end}}><img src="/img/{{$id}}" alt="" width="64" height="64"></button>{{end}}</div>{{end}}
+  </div>
+  <div>
+    <p class="tag"><a href="/shop/{{.P.Category}}">{{cat .P.Category}}</a></p>
+    <h1>{{.P.Title}}</h1>
+    <p class="seller-line">by <a href="/s/{{.Seller.Slug}}">{{.Seller.Name}}</a>{{if .Seller.Verified}}<span class="verified">Verified seller</span>{{end}}
+      {{if .Card.Rating}}· <span class="stars"><span aria-hidden="true">{{stars (deref64f .Card.Rating)}}</span></span> <span class="small">{{avg .Card.Rating}} from {{.Card.Reviews}}</span>{{end}}</p>
+    <p class="price">{{money .P.PriceCents}}</p>
+    <div class="buybox">
+    {{if and .InStock (not .Draft)}}
+      <form method="post" action="/cart/add">
+        <input type="hidden" name="next" value="/p/{{.P.Slug}}">
+        <fieldset><legend>{{if gt (len .Options) 1}}Choose an option{{else}}Option{{end}}</legend>
+        {{range $i, $o := .Options}}<div class="choice"><input type="radio" id="v{{$o.ID}}" name="variant_id" value="{{$o.ID}}"{{if eq $i 0}} checked{{end}}{{if le $o.Stock 0}} disabled{{end}}>
+          <label for="v{{$o.ID}}">{{$o.Name}}{{if le $o.Stock 0}} <span class="sold">sold out</span>{{else if le $o.Stock 3}} <span class="muted small">only {{$o.Stock}} left</span>{{end}}</label><span class="price">{{money $o.Cents}}</span></div>{{end}}
+        </fieldset>
+        <div class="inline-form"><div class="field"><label for="qty">Quantity</label><input class="qty" id="qty" type="number" name="qty" value="1" min="1" max="20"></div>
+        <button class="btn primary" type="submit">Add to cart</button></div>
+      </form>
+    {{else}}<p><strong>{{if .Draft}}Not for sale yet.{{else}}Sold out.{{end}}</strong> <span class="muted">{{if not .Draft}}Look at <a href="/s/{{.Seller.Slug}}">other things from {{.Seller.Name}}</a>.{{end}}</span></p>{{end}}
+    </div>
+    <p>{{.P.Description}}</p>
+    {{if .Specs}}<ul class="specs">{{range .Specs}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    <ul class="info-list">
+      <li><b>Ships from</b><span>{{.Seller.Name}}, {{.Seller.Location}}</span></li>
+      <li><b>Delivery</b><span>Standard {{money 600}}, free over {{freeOver}} from this seller. Express {{money 1400}}. <a href="/delivery">Details</a></span></li>
+      <li><b>Returns</b><span>Cancel before it ships. <a href="/refunds">Refund policy</a></span></li>
+    </ul>
+  </div>
+</div>
+</div>
+<section class="section"><div class="wrap prose">
+  <div class="head"><h2>Reviews</h2></div>
+  {{if .Reviews}}{{range .Reviews}}<article class="review"><div class="stars"><span aria-label="{{.Rating}} out of 5">{{stars (f64 .Rating)}}</span><span class="verified">Verified purchase</span></div><p class="small muted">{{.Name}}, {{date .CreatedAt}}</p>{{if .Body}}<p>{{.Body}}</p>{{end}}</article>{{end}}
+  {{else}}<p class="muted">No reviews yet. Only buyers whose order was delivered can review an item.</p>{{end}}
+  {{if .CanReview}}<form method="post" action="/p/{{.P.Slug}}/review" class="review">
+    <h3>Review this item</h3>
+    <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><option value="5">5, excellent</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1, poor</option></select></div>
+    <div class="field"><label for="body">Your review (optional)</label><textarea id="body" name="body" maxlength="2000"></textarea></div>
+    <button class="btn primary" type="submit">Post review</button></form>{{end}}
+</div></section>
+{{if .Related}}<section class="section"><div class="wrap"><div class="head"><h2>More in {{cat .P.Category}}</h2></div>{{template "cards" .Related}}</div></section>{{end}}
+<section class="section"><div class="wrap prose">
+  <details class="fold"><summary>Report this listing</summary>
+    <form method="post" action="/p/{{.P.Slug}}/report"><div class="field"><label for="reason">What is wrong with it?</label><textarea id="reason" name="reason" required minlength="5" maxlength="1000"></textarea><div class="hint">The marketplace team reads every report. Do not include personal details.</div></div><button class="btn" type="submit">Send report</button></form>
+  </details>
+</div></section>
+{{end}}

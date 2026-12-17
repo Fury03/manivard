@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div><h1>Orders</h1>
+  {{if .Rows}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col">Items</th><th scope="col">Status</th><th scope="col" class="num">Total</th></tr></thead><tbody>
+    {{range .Rows}}<tr><td><a href="/seller/orders/{{.ID}}">{{.OrderID}}</a></td><td>{{date .CreatedAt}}</td><td>{{range .Items}}<div>{{.Qty}} × {{.Title}}</div>{{end}}</td><td>{{template "status" .Status}}</td><td class="num">{{money .TotalCents}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<div class="empty"><strong>No orders yet.</strong><p class="muted">Orders show here once the buyer's payment is confirmed. Unpaid orders are not shown, because there is nothing for you to do yet.</p></div>{{end}}</div>
+</div>
+{{end}}

@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Order {{.O.ID}}</h1><span id="pay-status" role="status" {{if .Pending}}data-status-url="/pay/{{.O.ID}}/status" data-status="{{.O.Status}}"{{end}}>{{template "status" .O.Status}}{{if .O.Flag}} · {{template "flag" .O.Flag}}{{end}}</span></div>
+  <div class="two">
+    <div>
+      {{if .Pending}}<div class="notice"><strong>Waiting for payment.</strong> <a href="/pay/{{.O.ID}}">Open the payment page</a>.</div>{{end}}
+      {{if eq .O.Flag "payment_review"}}<div class="notice err">The payment is under review. We hold the order until someone has looked at it. Nothing more is needed from you. <a href="/help">Contact help</a> if it is taking long.</div>{{end}}
+      {{if eq .O.Flag "underpaid"}}<div class="notice err">The payment received was less than the total. Send the rest to the same address, or cancel the order for a refund.</div>{{end}}
+      {{range .Parts}}<section class="parcel">
+        <header><strong><a href="/s/{{.SellerSlug}}">{{.SellerName}}</a></strong><span>{{template "status" .Status}}</span></header>
+        <ul class="lines">{{range .Items}}<li><img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="64" height="64"><div><a class="name" href="/p/{{.Slug}}">{{.Title}}</a><div class="muted small">{{.VariantName}} × {{.Qty}}</div>
+          {{if index $.Reviewable .ProductID}}<a class="small" href="/p/{{.Slug}}">Review this item</a>{{end}}</div><div>{{money (mul .UnitCents .Qty)}}</div></li>{{end}}</ul>
+        {{if .Tracking}}<p class="small"><span class="muted">Tracking:</span> <span class="mono">{{.Tracking}}</span></p>{{end}}
+        {{if .RefundRef}}<p class="small"><span class="muted">Refund reference:</span> <span class="mono">{{.RefundRef}}</span></p>{{end}}
+        <div class="sum"><div><span>Items</span><span>{{money .SubtotalCents}}</span></div><div><span>Delivery</span><span>{{money .DeliveryCents}}</span></div></div>
+      </section>{{end}}
+      <h2>Timeline</h2>
+      <ol class="timeline">{{range .Events}}<li><time>{{datetime .At}}</time>{{.Text}}</li>{{end}}</ol>
+    </div>
+    <aside class="aside">
+      <h2>Summary</h2>
+      <div class="sum"><div><span>Items</span><span>{{money .O.SubtotalCents}}</span></div><div><span>Delivery ({{deliveryName .O.DeliveryMethod}})</span><span>{{money .O.DeliveryCents}}</span></div><div class="total"><span>Total</span><span>{{money .O.TotalCents}}</span></div></div>
+      <dl class="facts"><dt>Paid with</dt><dd>{{.O.Amount}} {{.Code}}</dd>{{if .O.PaidAt}}<dt>Paid</dt><dd>{{datetime (derefT .O.PaidAt)}}</dd>{{end}}<dt>Placed</dt><dd>{{datetime .O.CreatedAt}}</dd>
+      <dt>Deliver to</dt><dd>{{.O.ShipName}}<br>{{.O.ShipLine1}}<br>{{.O.ShipCity}}{{if .O.ShipRegion}}, {{.O.ShipRegion}}{{end}} {{.O.ShipPostcode}}<br>{{.O.ShipCountry}}</dd></dl>
+      {{if .Cancellable}}<form method="post" action="/account/orders/{{.O.ID}}/cancel"><button class="btn danger" type="submit">Cancel order</button></form><p class="small muted">You can cancel until an item ships. <a href="/refunds">Refund policy</a></p>{{end}}
+    </aside>
+  </div>
+</div>
+{{end}}

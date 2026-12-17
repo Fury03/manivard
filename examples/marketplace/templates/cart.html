@@ -1,0 +1,33 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Your cart</h1></div>
+  {{if .Empty}}<div class="empty"><strong>Your cart is empty.</strong><p class="muted">Items from different sellers can share one cart and one payment.</p><a class="btn primary" href="/shop">Browse the shop</a></div>
+  {{else}}
+  <div class="two">
+    <div>
+    {{range .Groups}}<section class="parcel" aria-label="Items from {{.SellerName}}">
+      <header><strong><a href="/s/{{.SellerSlug}}">{{.SellerName}}</a></strong><span class="muted small">Ships as its own parcel</span></header>
+      <ul class="lines">{{range .Lines}}<li>
+        <img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="64" height="64">
+        <div><a class="name" href="/p/{{.Slug}}">{{.Title}}</a><div class="muted small">{{.VariantName}} · {{money .UnitCents}} each</div>
+          {{if not .Listed}}<div class="st st-attn small">No longer for sale. Remove it to continue.</div>{{else if lt .Stock .Qty}}<div class="st st-attn small">Only {{.Stock}} left. Lower the quantity.</div>{{end}}
+          <form class="inline-form" method="post" action="/cart/update">
+            <input type="hidden" name="variant_id" value="{{.VariantID}}">
+            <div class="field"><label class="sr" for="q{{.VariantID}}">Quantity for {{.Title}}</label><input class="qty" id="q{{.VariantID}}" type="number" name="qty" value="{{.Qty}}" min="1" max="20"></div>
+            <button class="btn small" type="submit" name="action" value="set">Update</button>
+            <button class="linkbtn small" type="submit" name="action" value="remove">Remove</button>
+          </form></div>
+        <div class="nowrap">{{money .LineCents}}</div></li>{{end}}</ul>
+      <div class="sum"><div><span>Items from {{.SellerName}}</span><span>{{money .Subtotal}}</span></div>
+      <p class="small muted">{{if .FreeLeft}}Add {{money .FreeLeft}} from this seller for free standard delivery.{{else}}Standard delivery from this seller is free.{{end}}</p></div>
+    </section>{{end}}
+    </div>
+    <aside class="aside">
+      <h2>Summary</h2>
+      <div class="sum"><div><span>Items</span><span>{{money .Subtotal}}</span></div><div><span>Delivery</span><span class="muted">Chosen at checkout</span></div></div>
+      <p class="small muted">{{len .Groups}} {{if eq (len .Groups) 1}}parcel{{else}}parcels{{end}}, from {{len .Groups}} {{if eq (len .Groups) 1}}seller{{else}}sellers{{end}}.</p>
+      {{if .AllAvailable}}<a class="btn primary" href="/checkout">Go to checkout</a>{{else}}<p class="st st-attn">Fix the items marked above to continue.</p>{{end}}
+    </aside>
+  </div>{{end}}
+</div>
+{{end}}

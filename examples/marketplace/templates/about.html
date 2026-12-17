@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="wrap section"><div class="prose"><h1>About Kettle &amp; Kiln</h1>
+<p>Kettle &amp; Kiln is a marketplace where independent sellers list their own work. You order from one or several of them in a single basket and pay once. Each seller packs and ships their own parcel, and each parcel has its own status.</p>
+<h2>This is a demonstration</h2>
+<p>The sellers, products and reviews here are made up for the demonstration, and nothing is posted to you. Payments are real transactions on the Stellar test network, with no value. The marketplace is a separate program with its own database. It uses <a href="https://github.com/Fury03/manivard">Manivard</a> for deposit addresses and payment checks, and it marks an order paid only when Manivard reports a verified credit to the marketplace's server.</p>
+<h2>How payment works</h2>
+<ul><li>Each order gets its own payment address.</li><li>The order is paid when the network payment is verified, not when a page is opened.</li><li>If the payment window closes, the items go back on sale.</li><li>A payment that does not match, such as a different asset or too little, is held for review instead of being accepted.</li></ul>
+</div></div>
+{{end}}

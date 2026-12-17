@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "adminnav" .}}
+  <div><h1>Demo controls</h1>
+  <p class="prose">Used to show what happens when the marketplace cannot be reached. With the receiver down, Manivard's webhooks to <span class="mono">{{.URL}}</span> are answered with an error, so orders stay unpaid until Manivard retries or the marketplace's own reconciliation asks it.</p>
+  <p>Webhook receiver: <strong id="ep" class="{{if .Up}}st-ok{{else}}st-attn{{end}}">{{if .Up}}up{{else}}down{{end}}</strong></p>
+  <form method="post" action="/demo/endpoint"><button class="btn {{if .Up}}danger{{else}}primary{{end}}" name="state" value="{{if .Up}}down{{else}}up{{end}}" type="submit">{{if .Up}}Take the receiver down{{else}}Bring the receiver back{{end}}</button></form>
+  <h2>Recent webhook requests</h2>
+  {{if .Log}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Type</th><th scope="col">Result</th></tr></thead><tbody>{{range .Log}}<tr><td class="mono">{{clock .At}}</td><td class="mono">{{.ID}}</td><td>{{.Type}}</td><td>{{.Result}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<div class="empty"><strong>Nothing received yet.</strong></div>{{end}}</div>
+</div>
+{{end}}

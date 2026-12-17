@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "adminnav" .}}
+  <div><div class="head"><h1>Products</h1><form class="inline-form" action="/admin/products"><div class="field"><label class="sr" for="q">Search</label><input id="q" type="search" name="q" value="{{.Q}}" placeholder="Search listings"></div><button class="btn small" type="submit">Search</button></form></div>
+  <p class="muted small">{{.Total}} listings.</p>
+  <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Listing</th><th scope="col">Seller</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+  {{range .Cards}}<tr><td><a href="/p/{{.Slug}}">{{.Title}}</a></td><td>{{.SellerName}}</td><td>{{.Status}}</td>
+    <td><form method="post" action="/admin/products/{{.ID}}">{{if eq .Status "hidden"}}<button class="btn small" name="do" value="restore" type="submit">Restore as draft</button>{{else}}<button class="btn small danger" name="do" value="hide" type="submit">Hide</button>{{end}}</form></td></tr>{{end}}</tbody></table></div>
+  <h2>Reports</h2>
+  {{if .Reports}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Listing</th><th scope="col">Reason</th><th scope="col">Status</th></tr></thead><tbody>{{range .Reports}}<tr><td><a href="/p/{{.Slug}}">{{.Title}}</a></td><td>{{.Reason}}</td><td>{{.Status}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted">No reports.</p>{{end}}</div>
+</div>
+{{end}}

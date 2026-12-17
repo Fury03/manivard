@@ -1,0 +1,31 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="two">
+    <div>
+      <p class="tag">Sell with us</p>
+      <h1>Open a shop on Kettle &amp; Kiln</h1>
+      <p class="lede muted prose">List what you make, set your own prices and ship it yourself. The marketplace takes {{.Fee}}% of the items you sell and nothing else.</p>
+      <ul class="info-list">
+        <li><b>Listing</b><span>Free. Add photos, options and stock for each item.</span></li>
+        <li><b>Orders</b><span>Buyers can order from several shops at once. You only see and ship your own part.</span></li>
+        <li><b>Delivery</b><span>You ship. Standard delivery is free to the buyer over {{.FreeOver}} from you.</span></li>
+        <li><b>Payment</b><span>Buyers pay in a crypto asset on Stellar, checked before you are asked to ship. Settlement to sellers is not built in this demonstration. <a href="/fees">Read how fees work</a>.</span></li>
+        <li><b>Approval</b><span>The marketplace team checks each new shop before it is public.</span></li>
+      </ul>
+    </div>
+    <aside class="aside">
+    {{if .Admin}}<p>You are signed in as the marketplace admin, who cannot open a shop. <a href="/admin">Go to admin</a>.</p>
+    {{else if not .User}}<h2>Start</h2><p class="muted">Create a buyer account first; opening a shop turns it into a seller account.</p><p><a class="btn primary" href="/register?next=/sell">Create an account</a> <a class="btn" href="/login?next=/sell">Sign in</a></p>
+    {{else}}<h2>Your shop</h2>
+      <form method="post" action="/sell" novalidate>
+        <div class="field"><label for="name">Shop name</label><input id="name" name="name" type="text" value="{{index .Values "name"}}" required>{{with index .Errors "name"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="tagline">One line about what you make</label><input id="tagline" name="tagline" type="text" value="{{index .Values "tagline"}}" maxlength="120"></div>
+        <div class="field"><label for="location">Where you are</label><input id="location" name="location" type="text" value="{{index .Values "location"}}"></div>
+        <div class="field"><label for="about">About your work</label><textarea id="about" name="about" required>{{index .Values "about"}}</textarea>{{with index .Errors "about"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="contact">Contact email for buyers</label><input id="contact" name="contact" type="email" value="{{index .Values "contact"}}"><div class="hint">Leave empty to use your account email.</div></div>
+        <button class="btn primary" type="submit">Open my shop</button>
+      </form>{{end}}
+    </aside>
+  </div>
+</div>
+{{end}}

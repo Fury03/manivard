@@ -1,0 +1,37 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Checkout</h1><a href="/cart">Back to cart</a></div>
+  {{if .Error}}<p class="notice err" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/checkout" class="two" novalidate>
+    <div>
+      <h2>Delivery address</h2>
+      <div class="row2">
+        <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" value="{{index .Values "name"}}" required>{{with index .Errors "name"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="email">Email for the receipt</label><input id="email" name="email" type="email" autocomplete="email" value="{{index .Values "email"}}" required>{{with index .Errors "email"}}<div class="error">{{.}}</div>{{end}}</div>
+      </div>
+      <div class="field"><label for="line1">Street address</label><input id="line1" name="line1" type="text" autocomplete="address-line1" value="{{index .Values "line1"}}" required>{{with index .Errors "line1"}}<div class="error">{{.}}</div>{{end}}</div>
+      <div class="row2">
+        <div class="field"><label for="city">Town or city</label><input id="city" name="city" type="text" autocomplete="address-level2" value="{{index .Values "city"}}" required>{{with index .Errors "city"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="region">State or region</label><input id="region" name="region" type="text" autocomplete="address-level1" value="{{index .Values "region"}}"></div>
+        <div class="field"><label for="postcode">Postcode</label><input id="postcode" name="postcode" type="text" autocomplete="postal-code" value="{{index .Values "postcode"}}" required>{{with index .Errors "postcode"}}<div class="error">{{.}}</div>{{end}}</div>
+        <div class="field"><label for="country">Country</label><input id="country" name="country" type="text" autocomplete="country-name" value="{{index .Values "country"}}" required>{{with index .Errors "country"}}<div class="error">{{.}}</div>{{end}}</div>
+      </div>
+      <div class="field"><label for="phone">Phone for the courier (optional)</label><input id="phone" name="phone" type="tel" autocomplete="tel" value="{{index .Values "phone"}}"></div>
+      <fieldset><legend>Delivery</legend>
+        {{range .Delivery}}<div class="choice"><input type="radio" id="d-{{.Slug}}" name="delivery" value="{{.Slug}}"{{if .Checked}} checked{{end}}><label for="d-{{.Slug}}">{{.Name}}<span class="muted small"> · {{.Estimate}}</span></label><span class="price">{{if .Total}}{{money .Total}}{{else}}Free{{end}}</span></div>{{end}}
+        {{with index .Errors "delivery"}}<div class="error">{{.}}</div>{{end}}
+        <p class="small muted">Delivery is charged per seller, because each ships its own parcel. {{len .Groups}} {{if eq (len .Groups) 1}}parcel{{else}}parcels{{end}} in this order.</p>
+      </fieldset>
+      <h2>Payment</h2>
+      <p>You will pay {{.Code}} to an address made for this order alone. {{.Rate}} The order is marked paid only when the payment is confirmed on the network. You get a window to pay; if it closes, the items go back on sale.</p>
+    </div>
+    <aside class="aside">
+      <h2>Your order</h2>
+      {{range .Groups}}<p class="small"><strong>{{.SellerName}}</strong></p><ul class="lines">{{range .Lines}}<li><img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="64" height="64"><div><div class="name">{{.Title}}</div><div class="muted small">{{.VariantName}} × {{.Qty}}</div></div><div>{{money .LineCents}}</div></li>{{end}}</ul>{{end}}
+      <div class="sum"><div><span>Items</span><span>{{money .Subtotal}}</span></div><div><span>Delivery</span><span class="muted">Added above</span></div></div>
+      <button class="btn primary" type="submit">Place order and pay</button>
+      <p class="small muted">By ordering you accept the <a href="/terms">terms</a> and the <a href="/refunds">refund policy</a>.</p>
+    </aside>
+  </form>
+</div>
+{{end}}

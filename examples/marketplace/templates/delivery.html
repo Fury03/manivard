@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="wrap section"><div class="prose"><h1>Delivery</h1>
+<p>Delivery is charged per seller, because each seller ships its own parcel from their own studio.</p>
+<ul>{{range .Methods}}<li><strong>{{.Name}}</strong>, {{money .Cents}} per seller. {{.Estimate}}.</li>{{end}}</ul>
+<p>Standard delivery is free on the part of an order from one seller that comes to {{freeOver}} or more.</p>
+<p>Times start when the seller ships, not when you order. Sellers mark each parcel as being prepared, shipped and delivered, and may add a tracking reference.</p>
+</div></div>
+{{end}}

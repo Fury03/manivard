@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <div class="head"><h1>Products</h1><a class="btn primary" href="/seller/products/new">New product</a></div>
+    {{if .Cards}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col" class="num">Price</th><th scope="col">Stock</th></tr></thead><tbody>
+    {{range .Cards}}<tr><td><a href="/seller/products/{{.ID}}">{{.Title}}</a><div class="small muted">{{cat .Category}}</div></td>
+      <td>{{if eq .Status "published"}}<span class="st st-ok">Published</span>{{else if eq .Status "hidden"}}<span class="st st-attn">Hidden by the marketplace</span>{{else}}<span class="st st-wait">Draft</span>{{end}}</td>
+      <td class="num">{{money .PriceCents}}</td><td>{{if .InStock}}In stock{{else}}<span class="st st-attn">Sold out</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+    {{else}}<div class="empty"><strong>No products yet.</strong><p class="muted">Add your first item. It saves as a draft until you publish it.</p><a class="btn primary" href="/seller/products/new">Add a product</a></div>{{end}}
+  </div>
+</div>
+{{end}}

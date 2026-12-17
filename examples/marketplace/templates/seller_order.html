@@ -1,0 +1,20 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <div class="head"><h1>Order {{.Row.OrderID}}</h1><span>{{template "status" .Row.Status}}</span></div>
+    <section class="parcel"><ul class="lines">{{range .Row.Items}}<li><img src="{{thumb .ImageID .Art .ArtColor}}" alt="" width="64" height="64"><div><div class="name">{{.Title}}</div><div class="muted small">{{.VariantName}} × {{.Qty}}</div></div><div>{{money (mul .UnitCents .Qty)}}</div></li>{{end}}</ul>
+      <div class="sum"><div><span>Items</span><span>{{money .Row.SubtotalCents}}</span></div><div><span>Delivery paid by buyer</span><span>{{money .Row.DeliveryCents}}</span></div><div><span>Marketplace fee ({{fee}}% of items)</span><span>-{{money .Row.FeeCents}}</span></div><div class="total"><span>You earn</span><span>{{money .Row.NetCents}}</span></div></div></section>
+    <h2>Deliver to</h2>
+    <p>{{.Row.Order.ShipName}}<br>{{.Row.Order.ShipLine1}}<br>{{.Row.Order.ShipCity}}{{if .Row.Order.ShipRegion}}, {{.Row.Order.ShipRegion}}{{end}} {{.Row.Order.ShipPostcode}}<br>{{.Row.Order.ShipCountry}}{{if .Row.Order.Phone}}<br>{{.Row.Order.Phone}}{{end}}</p>
+    <p class="small muted">Delivery method chosen: {{deliveryName .Row.Order.DeliveryMethod}}.</p>
+    {{if .Next}}<h2>Next step</h2>
+    <form method="post" action="/seller/orders/{{.Row.ID}}"><input type="hidden" name="to" value="{{.Next}}">
+      {{if eq .Next "shipped"}}<div class="field"><label for="tracking">Tracking reference (optional)</label><input id="tracking" name="tracking" type="text" value="{{.Row.Tracking}}" maxlength="120"></div>{{end}}
+      <button class="btn primary" type="submit">{{.NextLabel}}</button></form>
+    {{else if eq .Row.Status "refund_pending"}}<p class="notice">The buyer cancelled after paying. The marketplace team returns the payment; you do not need to do anything. Stock was returned to your listing.</p>
+    {{else}}<p class="muted">Nothing more to do for this order.</p>{{end}}
+    {{if .Row.Tracking}}<p>Tracking: <span class="mono">{{.Row.Tracking}}</span></p>{{end}}
+  </div>
+</div>
+{{end}}
