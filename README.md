@@ -332,6 +332,8 @@ pointing at the two hosted apps), so they are in the hosted database; the hosted
 The shop's orders are lost if its machine restarts, but the hosted Manivard keeps every intent, deposit, task and
 journal entry above.
 
+After the on-chain confirmation was added, the hosted pair ran case 1 (order KK-DKFTE, payment [`40d91c95…`](https://stellar.expert/explorer/testnet/tx/40d91c954ad71499cbda197bc9937f1fe3602468ed6ff700043c02c90cfb1d77)), case 2 (KK-Z6JQX, payment [`7c1f0134…`](https://stellar.expert/explorer/testnet/tx/7c1f013493564f59bc4fcac7e3e97124aaa44d2e87aa45d3ade3c0158f87c485), refund [`8e69cb82…`](https://stellar.expert/explorer/testnet/tx/8e69cb82d2b22c3ad95d5c155c25495976e8ed3c5f3b4befebeae77f84ca0fbf)) and a sweep ([`2db1e707…`](https://stellar.expert/explorer/testnet/tx/2db1e707a1baf3556f5991ef340afd6f2f29d74c4471521ae5e371218ddae229)); each refund and sweep was recorded only after Manivard read its event from the chain.
+
 Correction: the first versions of the demo scripts read the wrong 64-character string out of the Stellar CLI's output
 as the refund transaction, so the refund of the hosted order KK-1002 (deposit 6) is recorded in the hosted journal under
 a hash that is not a transaction (`b9353f03…`); the real refund is the transaction linked above. The journal is
