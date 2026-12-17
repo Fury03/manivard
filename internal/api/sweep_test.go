@@ -45,3 +45,29 @@ func TestRecordSweep(t *testing.T) {
 		t.Errorf("more than the contract holds: %d, want 409", code)
 	}
 }
+
+func TestTreasuryView(t *testing.T) {
+	s, srv := newServer(t)
+	if _, err := s.Store.NewUser(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	s.Machine = &lifecycle.Machine{Store: s.Store, Umbra: fixed{umbra.Credit, []string{"x"}}, Log: s.Log}
+	record(t, s, strings.Repeat("1", 64), 10001, "native", 30_000_000, umbra.Credit, "allow list")
+	record(t, s, strings.Repeat("2", 64), 10001, "native", 5_000_000, umbra.Quarantine, "issuer can claw back")
+	var out struct {
+		Assets []TreasuryAsset `json:"assets"`
+	}
+	getJSON(t, srv.URL+"/v1/treasury", http.StatusOK, &out)
+	if len(out.Assets) != 1 {
+		t.Fatalf("assets %+v", out.Assets)
+	}
+	a := out.Assets[0]
+	if a.Custody != "35000000" || a.Customers != "30000000" || a.Quarantine != "5000000" || a.Sweepable != "30000000" || a.Treasury != "0" {
+		t.Errorf("view before a sweep: %+v", a)
+	}
+	postRefund(t, srv.URL+"/v1/treasury/sweeps", map[string]any{"operator": "ada", "asset": "native", "amount": "30000000", "sweep_tx": strings.Repeat("c", 64)})
+	getJSON(t, srv.URL+"/v1/treasury", http.StatusOK, &out)
+	if a := out.Assets[0]; a.Custody != "5000000" || a.Treasury != "30000000" || a.Sweepable != "0" {
+		t.Errorf("view after a sweep: %+v", a)
+	}
+}

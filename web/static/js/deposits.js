@@ -172,7 +172,7 @@ function refundPanel(d) {
   const form = h("form", { class: "inline", novalidate: true },
     h("div", {}, h("label", { for: "rf-operator" }, "Your name"), operator),
     h("div", { style: "flex-basis:320px" }, h("label", { for: "rf-tx" }, "Refund transaction"), tx),
-    h("div", {}, h("label", { for: "rf-token" }, "Operator token (if this server asks for one)"), token), submit);
+    h("div", {}, h("label", { for: "rf-token" }, "Operator token (optional)"), token), submit);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!operator.value.trim()) { mount(err, h("p", { class: "field-error", role: "alert" }, "Enter your name, so the history shows who refunded it.")); operator.focus(); return; }
