@@ -24,19 +24,31 @@ Transactions for each case are listed under "The three demo cases" and "The host
 
 ## How to run
 
-You need Docker. No keys and no `.env` file: the deposit contract is already deployed on testnet.
+You need Docker with compose, the Stellar CLI 30.0.1 with a Rust toolchain (it builds the contract), `curl` and `jq`.
 
 ```bash
-docker compose up --build        # Manivard :8080, Kettle & Kiln :8081, Assay :8090, Postgres
-scripts/seed-demo.sh             # waits for the stack, creates a demo account, prints its W... address
+scripts/seed-demo.sh
 ```
 
+That script deploys a deposit contract of your own to testnet, so your deposit addresses and ids do not collide with
+the hosted demo or with anyone else's run. Its id goes in `.env`, which is git-ignored. The admin key is created in the
+Stellar CLI's key store and funded by friendbot; no key is written to the repository. It then runs
+`docker compose up -d --build` (Manivard :8080, Kettle & Kiln :8081, Assay :8090, Postgres), waits for them and
+prints a demo account's `W...` address. To use a contract you deployed yourself, put `MANIVARD_CONTRACT=C...` in `.env`
+and run `docker compose up --build`.
+
 Open http://localhost:8080 for the console and top-up page and http://localhost:8081 for the shop (demo login
-`buyer@kettle-and-kiln.example` / `kettle-demo`). Send testnet XLM to a `W...` address and the deposit appears live.
-The three demo cases also need the Stellar CLI and funded testnet keys (see "The three demo cases"). The compose file
-and its Dockerfiles have been checked with `docker compose config`; the image builds were not run in the environment
-where this was written, because its network blocks the build containers from reaching the Go module proxy, so run
-`docker compose up --build` once and report anything that fails. Without Docker, see "Running the watcher".
+`buyer@kettle-and-kiln.example` / `kettle-demo`). Send testnet XLM to the `W...` address and the deposit appears live.
+The three demo cases are run with the scripts in the table above and need funded testnet keys in the Stellar CLI's store
+(see "The three demo cases"). Without Docker, see "Running the watcher".
+
+**What has been run.** On Dec 17 the three images (Manivard, Assay at `v0.1.0`, the shop) were built from these
+Dockerfiles and started with compose against a contract deployed by `scripts/seed-demo.sh`
+(`CAMVJCU5YCKWM7SVGI2RQEYUWAWUJAWNTUOYT7FYVO5HM2DKVIIKMXPY`); Manivard connected to Assay, and demo case 1 passed on it:
+payment [`1f73e788…`](https://stellar.expert/explorer/testnet/tx/1f73e788de926589ad724d47ab7ed9f80a919b9668bc98587199f3057709f84c) credited and the shop marked order KK-6K4RK paid. That run used a compose
+override with host networking and the sandbox's proxy certificate, because the sandbox it ran in cannot reach the
+internet from inside containers; the compose file as committed has not been run on a machine without that proxy.
+Cases 2 and 3 were not run on the compose stack (they passed on the hosted pair).
 
 | | What it does | Where |
 |---|---|---|
@@ -51,27 +63,6 @@ It is built for developers: an API and a Go SDK first, with the operator console
 payments. Today it supports Stellar only, with explicit per-asset allow lists; it does not claim to be
 chain-agnostic or to accept arbitrary assets. Whether it is better than building this yourself, or than an
 existing provider, has not been tested against alternatives; the claims below are the ones you can run.
-
-**Hosted demo (testnet):** https://manivard.fly.dev, on Fly.io, deployed Dec 16. It runs on its own empty database
-(`manivard_demo`), so what you see there is what you create. An earlier proof payment (intent
-`pi_ea975fe8195e76feb9c0992c1a66a237`, tx [`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333))
-lives on the database it replaced and no longer shows on the hosted API; the transaction is still on the chain.
-On Dec 17 the contract's balances (33 XLM and 5 USDC from earlier testing) were swept to the treasury in
-[`614ffb96…`](https://stellar.expert/explorer/testnet/tx/614ffb9678e60034b715be7ddc3ee425c40d4f11ffaaeddd68e1a6bfc2d7c053), and the hosted instance was given
-four deposits you can see on it now: 2 XLM credited ([`8bd7dae5…`](https://stellar.expert/explorer/testnet/tx/8bd7dae50c0219ea6f236c01c232c31aa43132fbf3b87378c446a7bb8af371cc)),
-1 USDC credited ([`3dba4e0c…`](https://stellar.expert/explorer/testnet/tx/3dba4e0ceb88388a9b175dff757f3756f9aed0c05074436c7f23b0f06b53cf48)), and two `TRAP`
-deposits quarantined for `issuer_clawback`, one of them refunded
-([`6229eeba…`](https://stellar.expert/explorer/testnet/tx/6229eeba16ffd1dc73612bb82194c23810a880d7a3bdc5ba6c2dab5a342bb2d0) refunded in
-[`b1371c57…`](https://stellar.expert/explorer/testnet/tx/b1371c5701a02696d5466f7ceeefc4c572562a61684f1d5a8038ca0a3c87b8da)) and one
-([`813e13a0…`](https://stellar.expert/explorer/testnet/tx/813e13a08e57ee628d1876432f763a4f6977aea55d82223ccbea46f2e2e79cc9)) left for you to refund. The first sweep was
-run on chain only; the hosted journal did not hold those funds. The hosted deposits' 2 XLM and 1 USDC were then swept in
-[`73348452…`](https://stellar.expert/explorer/testnet/tx/73348452087d387c295b879f33323300a37d142a003cac743b7a24edca4b11b8) and recorded on the hosted instance
-(two `sweep` journal entries and two `treasury.swept` events). 30 `TRAP` from earlier testing is
-still in the contract, which refuses to sweep it, so the chain balance check stays off on the hosted instance.
-The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
-without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract
-`CCE6LZMX…2CO77K`: two databases on one contract would hand out the same intent mux ids, so local work uses a second
-contract (see "The three demo cases").
 
 Status: early. Working on testnet:
 
@@ -99,6 +90,27 @@ states live; refunds and sweeps are run by the operator on chain and recorded in
 
 Everything here was made by Manivard on Dec 16 2026 and can be checked on the explorer. Assay's registry is listed
 only as a dependency the contract calls; its deploys are not Manivard's.
+
+**The hosted instance** at https://manivard.fly.dev, on Fly.io, deployed Dec 16. It runs on its own empty database
+(`manivard_demo`), so what you see there is what you create. An earlier proof payment (intent
+`pi_ea975fe8195e76feb9c0992c1a66a237`, tx [`07b7d1d1…`](https://stellar.expert/explorer/testnet/tx/07b7d1d1c433e31417436ad98d7a2aab44ee4eba687c874f24efa8413ceb3333))
+lives on the database it replaced and no longer shows on the hosted API; the transaction is still on the chain.
+On Dec 17 the contract's balances (33 XLM and 5 USDC from earlier testing) were swept to the treasury in
+[`614ffb96…`](https://stellar.expert/explorer/testnet/tx/614ffb9678e60034b715be7ddc3ee425c40d4f11ffaaeddd68e1a6bfc2d7c053), and the hosted instance was given
+four deposits you can see on it now: 2 XLM credited ([`8bd7dae5…`](https://stellar.expert/explorer/testnet/tx/8bd7dae50c0219ea6f236c01c232c31aa43132fbf3b87378c446a7bb8af371cc)),
+1 USDC credited ([`3dba4e0c…`](https://stellar.expert/explorer/testnet/tx/3dba4e0ceb88388a9b175dff757f3756f9aed0c05074436c7f23b0f06b53cf48)), and two `TRAP`
+deposits quarantined for `issuer_clawback`, one of them refunded
+([`6229eeba…`](https://stellar.expert/explorer/testnet/tx/6229eeba16ffd1dc73612bb82194c23810a880d7a3bdc5ba6c2dab5a342bb2d0) refunded in
+[`b1371c57…`](https://stellar.expert/explorer/testnet/tx/b1371c5701a02696d5466f7ceeefc4c572562a61684f1d5a8038ca0a3c87b8da)) and one
+([`813e13a0…`](https://stellar.expert/explorer/testnet/tx/813e13a08e57ee628d1876432f763a4f6977aea55d82223ccbea46f2e2e79cc9)) left for you to refund. The first sweep was
+run on chain only; the hosted journal did not hold those funds. The hosted deposits' 2 XLM and 1 USDC were then swept in
+[`73348452…`](https://stellar.expert/explorer/testnet/tx/73348452087d387c295b879f33323300a37d142a003cac743b7a24edca4b11b8) and recorded on the hosted instance
+(two `sweep` journal entries and two `treasury.swept` events). 30 `TRAP` from earlier testing is
+still in the contract, which refuses to sweep it, so the chain balance check stays off on the hosted instance.
+The hosted instance runs without an `assay serve` beside it, so Umbra uses its Horizon flag fallback there, and
+without the one-click `TRAP` buttons, which need issuer seeds. It is the only instance following the deposit contract
+`CCE6LZMX…2CO77K`: two databases on one contract would hand out the same intent mux ids, so local work uses a second
+contract (see "The three demo cases").
 
 **Deposit contract (M2):**
 [`CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K`](https://stellar.expert/explorer/testnet/contract/CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K),
