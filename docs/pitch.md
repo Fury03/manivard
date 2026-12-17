@@ -43,8 +43,8 @@ Keep the console's dark or light theme on one setting for the whole take.
 Do not add the Intelligence page to the video unless there is time left: it is optional, and its one live run gave
 one wrong sentence (see [docs/intelligence.md](intelligence.md)).
 
-The scene hashes above are from the recordings made on Dec 17 with  (orders KK-3DGPW, KK-J6A9Q, KK-BM7NU):
-the hosted demo shows those orders.  adds a synthetic narration; say so where the video is posted.
+The scene hashes above are from the recordings made on Dec 17 with `scripts/video/record.js` (orders KK-3DGPW, KK-J6A9Q, KK-BM7NU):
+the hosted demo shows those orders. `scripts/video/voiceover.py` adds a synthetic narration; say so where the video is posted.
 
 ## What not to claim
 
