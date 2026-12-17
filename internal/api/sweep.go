@@ -47,6 +47,9 @@ func (s *Server) recordSweep(w http.ResponseWriter, r *http.Request) {
 	case !txHash.MatchString(req.SweepTx):
 		writeError(w, http.StatusBadRequest, "sweep_tx is the 64-character hash of the sweep transaction")
 	default:
+		if !s.confirmSweep(w, r, req.Asset, req.SweepTx, amount) {
+			return
+		}
 		e, err := s.Machine.Swept(r.Context(), lifecycle.Sweep{Asset: req.Asset, Amount: amount, TxHash: req.SweepTx, Operator: req.Operator})
 		switch {
 		case errors.Is(err, lifecycle.ErrConflict), errors.Is(err, lifecycle.ErrIllegal):

@@ -291,7 +291,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 		payments := &pay.Payments{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract, Assets: payable}
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
-			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine, OperatorToken: cfg.OperatorToken}
+			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine, OperatorToken: cfg.OperatorToken,
+			Chain: &chainread.Confirmer{RPC: client, Contract: cfg.Contract}}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {

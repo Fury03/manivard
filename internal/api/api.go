@@ -50,6 +50,9 @@ type Server struct {
 	WakeDispatcher func()
 	// Machine, if set, records refunds an operator made on chain.
 	Machine *lifecycle.Machine
+	// Chain, if set, confirms a reported refund or sweep against the contract's own events
+	// before it is recorded; nil records the transaction hash as given.
+	Chain ChainConfirmer
 	// OperatorToken, if set, is required (as a bearer token) to record a refund or a sweep.
 	// Empty leaves those routes open, which is only for local runs.
 	OperatorToken string
@@ -70,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/qr", s.qr)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("POST /v1/deposits/{id}/refund", s.operator(s.recordRefund))
+	mux.HandleFunc("GET /v1/treasury", s.treasury)
 	mux.HandleFunc("POST /v1/treasury/sweeps", s.operator(s.recordSweep))
 	mux.HandleFunc("GET /v1/reconciliation-tasks", s.listTasks)
 	mux.HandleFunc("POST /v1/reconciliation/run", s.runReconciliation)

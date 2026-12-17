@@ -46,6 +46,19 @@ func (s *Server) recordRefund(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "refund_tx is the 64-character hash of the refund transaction")
 		return
 	}
+	d, err := s.Store.Deposit(r.Context(), id)
+	if errors.Is(err, lifecycle.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "there is no deposit "+r.PathValue("id"))
+		return
+	}
+	if err != nil {
+		s.fail(w, r, "read the deposit", err)
+		return
+	}
+	// Only a quarantined deposit can be refunded; Machine.Refunded says so with a 409 below.
+	if d.State == lifecycle.Quarantined && !s.confirmRefund(w, r, d, req.RefundTx) {
+		return
+	}
 	if _, err := s.Machine.Refunded(r.Context(), id, req.Operator, req.RefundTx); err != nil {
 		switch {
 		case errors.Is(err, lifecycle.ErrNotFound):
