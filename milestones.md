@@ -10,13 +10,13 @@ focused session each; the dates are targets, the order is the rule.
 | M1 | W- address spike, **go/no-go** | Dec 15 to Dec 16 | **Go** |
 | M2 | Deposit contract v1 on testnet | Dec 16 | Done |
 | M3 | Watcher records deposits | Dec 16 | Done |
-| M4 | Umbra quarantines a trap asset | Dec 16 to Dec 17 | Done; Assay-on-testnet evidence in progress |
-| M5 | Financial core: intents, lifecycle, journal, decision records | Dec 17 to Dec 19 | |
-| M6 | Events: outbox, signed webhooks, retries; Go SDK | Dec 19 to Dec 21 | |
+| M4 | Umbra quarantines a trap asset | Dec 16 to Dec 17 | Done: `TRAP` and look-alike USDC quarantined on testnet; Assay v0.1.0 answers for testnet assets |
+| M5 | Financial core: intents, lifecycle, journal, decision records | Dec 17 to Dec 19 | Done Dec 17: lifecycle table enforced by Postgres, balanced append-only journal, payment intents, replayable decisions |
+| M6 | Events: outbox, signed webhooks, retries; Go SDK | Dec 19 to Dec 21 | Done Dec 17: outbox, signed webhooks with retries and failure tasks, `sdk/go`, refund and sweep recording checked against the chain |
 | ✓ | **Checkpoint: the core is real** | Dec 21 21:00 | |
-| M7 | Reconciliation and the marketplace demo (three cases) | Dec 21 to Dec 23 | |
+| M7 | Reconciliation and the marketplace demo (three cases) | Dec 21 to Dec 23 | Done locally; on the hosted pair cases 1 and 3 re-run, case 2 needs the operator token |
 | M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | Built and checked Dec 17 |
-| M9 | Hardening, compose, hosting, docs | Dec 25 (light) to Dec 26 | |
+| M9 | Hardening, compose, hosting, docs | Dec 25 (light) to Dec 26 | In progress: hosted on Fly; `docker-compose.yml` and `scripts/seed-demo.sh` written, compose image builds not yet run end to end |
 | M10 | **Sleek UI and a flawless judge first run** (protected time) | Dec 26 to Dec 27 | |
 | M11 | Freeze, video, submit | Dec 28 to Dec 29 18:00 | |
 
