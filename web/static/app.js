@@ -36,13 +36,12 @@ function buildNav() {
 
 function buildCollapse() {
   const root = document.documentElement;
-  const btn = h("button", { type: "button", class: "collapse", "aria-controls": "nav" }, icon("panel", 18), h("span", { class: "lbl" }, "Collapse"));
+  const btn = h("button", { type: "button", class: "collapse", "aria-controls": "nav" }, icon("panel", 20));
   const sync = () => {
     const c = root.dataset.side === "collapsed";
     btn.setAttribute("aria-expanded", String(!c));
     btn.setAttribute("aria-label", c ? "Expand sidebar" : "Collapse sidebar");
     btn.title = c ? "Expand sidebar" : "Collapse sidebar";
-    btn.querySelector(".lbl").textContent = c ? "Expand" : "Collapse";
   };
   btn.addEventListener("click", () => {
     const c = root.dataset.side !== "collapsed";
@@ -51,7 +50,7 @@ function buildCollapse() {
     sync();
   });
   sync();
-  document.getElementById("nav").after(btn);
+  document.getElementById("side-head").append(btn);
 }
 
 function setNav(key) {
