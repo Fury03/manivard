@@ -50,6 +50,7 @@ import (
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/horizon"
+	"github.com/Fury03/manivard/internal/intelligence/assistant"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/pay"
 	"github.com/Fury03/manivard/internal/reconciliation"
@@ -84,6 +85,10 @@ type config struct {
 	ChainCheck bool
 	// OperatorToken guards recording refunds and sweeps; empty leaves them open.
 	OperatorToken string
+	// LLMKey and LLMModel turn on the assistant's free-form questions and rewording. The
+	// key lives only in the environment (.env); with none, everything else still works.
+	LLMKey   string
+	LLMModel string
 	// WebhookAllowPrivate lets webhooks reach loopback and private addresses.
 	WebhookAllowPrivate bool
 	// WebhookMaxAttempts and WebhookBackoff tune delivery retries; zero keeps the defaults.
@@ -102,6 +107,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		DemoAssets:    getenv("MANIVARD_DEMO_ASSETS"),
 		OperatorToken: getenv("MANIVARD_OPERATOR_TOKEN"),
 		ChainCheck:    getenv("MANIVARD_CHAIN_CHECK") != "off",
+		LLMKey:        getenv("MANIVARD_LLM_API_KEY"),
+		LLMModel:      getenv("MANIVARD_LLM_MODEL"),
 	}
 	switch v := getenv("MANIVARD_WEBHOOK_ALLOW_PRIVATE"); v {
 	case "", "0":
@@ -293,6 +300,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		srv := &api.Server{Store: store, Contract: cfg.Contract, Network: cfg.Network, Passphrase: cfg.Passphrase,
 			Allow: cfg.Policy.Allow, Hub: api.NewHub(), Pay: payments, Static: web.FS, Log: log, WakeDispatcher: nudge, Reconciler: reconciler, Machine: machine, OperatorToken: cfg.OperatorToken,
 			Chain: &chainread.Confirmer{RPC: client, Contract: cfg.Contract}}
+		if cfg.LLMKey != "" {
+			srv.Assistant = &assistant.Assistant{Cat: srv.Catalogue(), LLM: &assistant.Client{Key: cfg.LLMKey, Model: cfg.LLMModel}}
+		}
 		if cfg.DemoAssets != "" {
 			demo, err := pay.ParseDemo(cfg.DemoAssets, payments, 5_0000000)
 			if err != nil {

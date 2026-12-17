@@ -23,6 +23,8 @@ import (
 	"github.com/Fury03/manivard/internal/address"
 	"github.com/Fury03/manivard/internal/asset"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
+	"github.com/Fury03/manivard/internal/intelligence"
+	"github.com/Fury03/manivard/internal/intelligence/assistant"
 	"github.com/Fury03/manivard/internal/ledger"
 	"github.com/Fury03/manivard/internal/reconciliation"
 )
@@ -56,6 +58,11 @@ type Server struct {
 	// OperatorToken, if set, is required (as a bearer token) to record a refund or a sweep.
 	// Empty leaves those routes open, which is only for local runs.
 	OperatorToken string
+	// Assistant answers free-form questions and rewords explanations; nil or without a key
+	// turns those two off and nothing else.
+	Assistant *assistant.Assistant
+	// IntelConfig sets the anomaly rules' windows and thresholds; zero values use the defaults.
+	IntelConfig intelligence.Config
 	// Reconciler, if set, serves the reconciliation endpoints.
 	Reconciler *reconciliation.Reconciler
 	// Static is the web UI, served at /.
@@ -75,6 +82,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/deposits/{id}/refund", s.operator(s.recordRefund))
 	mux.HandleFunc("GET /v1/treasury", s.treasury)
 	mux.HandleFunc("POST /v1/treasury/sweeps", s.operator(s.recordSweep))
+	mux.HandleFunc("GET /v1/intelligence/overview", s.intelOverview)
+	mux.HandleFunc("GET /v1/intelligence/anomalies", s.intelAnomalies)
+	mux.HandleFunc("GET /v1/intelligence/explain/{id}", s.intelExplain)
+	mux.HandleFunc("GET /v1/intelligence/tools", s.intelTools)
+	mux.HandleFunc("POST /v1/intelligence/ask", s.operator(s.intelAsk))
 	mux.HandleFunc("GET /v1/reconciliation-tasks", s.listTasks)
 	mux.HandleFunc("POST /v1/reconciliation/run", s.runReconciliation)
 	mux.HandleFunc("POST /v1/payment-intents", s.createIntent)
