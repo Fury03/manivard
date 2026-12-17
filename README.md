@@ -421,7 +421,12 @@ three scripts, and the transactions below come from those runs. It was replaced 
 the transactions are real and Manivard's, but the order numbers belong to the old shop. The scripts were then re-run
 against the new marketplace and a local Manivard on Dec 17 (all three passed). The new marketplace was then deployed and
 run against the hosted Manivard: case 1 (payment [`9e302c9a…`](https://stellar.expert/explorer/testnet/tx/9e302c9a9a8b2aac85321e50d64104dcb4dcac3d426ba9b2739ccba60883648e), order `paid`) and case 3 (payment
-[`ac31d5b3…`](https://stellar.expert/explorer/testnet/tx/ac31d5b3b12ec2af15601a32dc5058aaf2d909a91c5cd7d5906af52a373569a2), order `paid` after recovery). Case 2 was re-run on the hosted pair on Dec 17 (order KK-LSLQ6, deposit 46): 1 `TRAP` payment
+[`ac31d5b3…`](https://stellar.expert/explorer/testnet/tx/ac31d5b3b12ec2af15601a32dc5058aaf2d909a91c5cd7d5906af52a373569a2), order `paid` after recovery). Three screen recordings of the cases were made on the hosted pair on Dec 17 with : case 1 order KK-3DGPW
+(payment [](https://stellar.expert/explorer/testnet/tx/24f1b4e7da5f7d3db3b0139683c582ff34d104c4937c665f60fc8d9c3adab1d7)), case 2 order KK-J6A9Q ( payment
+[](https://stellar.expert/explorer/testnet/tx/4661540bc9ef9b6ce8b358730390b69ce5d4b6b0d02fbe14663aefd3a82d2e5c), refund [](https://stellar.expert/explorer/testnet/tx/9b186af155e1260120f45d5a1f19c5b20a16e732e8ca6d4d8d7c62caf7671e4a)) and case 3 order KK-BM7NU
+(payment [](https://stellar.expert/explorer/testnet/tx/286bf4781c973223039656c242f26778a01958b856bb6b4711e45eef572b444a)). Earlier attempts at case 2 the same day left two more  deposits quarantined on the hosted instance.
+
+Case 2 was re-run on the hosted pair on Dec 17 (order KK-LSLQ6, deposit 46): 1 `TRAP` payment
 [`7a763b63…`](https://stellar.expert/explorer/testnet/tx/7a763b63f461398ee2cc2b083e8485813e5e4481dd5cb9f483b05fce3cc4f4ef) was quarantined for `issuer_clawback` under `manivard-testnet` v2, then refunded in
 [`44c4a3d7…`](https://stellar.expert/explorer/testnet/tx/44c4a3d70b9bf72756c4856200a48767c054355279918750352bde5f4f939638) and recorded; the order shows `refunded`. The case 2 hashes in the table above are from the old shop.
 
