@@ -78,7 +78,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /img/{id}", s.image)
 	mux.HandleFunc("GET /art/{kind}/{color}", s.art)
 	mux.HandleFunc("GET /qr", s.qr)
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /healthz", s.healthz)
 
 	// Storefront.
 	mux.HandleFunc("GET /{$}", s.home)
@@ -315,4 +315,16 @@ func localPath(p string) string {
 		return ""
 	}
 	return p
+}
+
+// healthz answers 200 when the database answers within three seconds, otherwise 503.
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	if err := s.Store.Ping(ctx); err != nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	_, _ = w.Write([]byte("ok"))
 }

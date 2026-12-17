@@ -47,6 +47,7 @@ import (
 
 	"github.com/Fury03/manivard/internal/api"
 	"github.com/Fury03/manivard/internal/chainread"
+	"github.com/Fury03/manivard/internal/dbwatch"
 	"github.com/Fury03/manivard/internal/deposits/lifecycle"
 	"github.com/Fury03/manivard/internal/events"
 	"github.com/Fury03/manivard/internal/horizon"
@@ -222,6 +223,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return fmt.Errorf("ledger: %w", err)
 	}
 	defer store.Close()
+	// A stalled database leaves every handler waiting; exit so Fly restarts the machine.
+	go dbwatch.Run(ctx, store.Ping, dbwatch.Config{Log: log})
 
 	start, err := startLedger(ctx, client, store, cfg.StartLedger, log)
 	if err != nil {

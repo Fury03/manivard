@@ -73,6 +73,7 @@ type Server struct {
 // Handler returns the HTTP routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /api/config", s.config)
 	mux.HandleFunc("POST /api/users", s.newUser)
 	mux.HandleFunc("GET /api/users/{id}", s.user)
@@ -116,7 +117,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /ops", s.page)
 		mux.HandleFunc("GET /ops/{path...}", s.page)
 	}
-	return mux
+	return deadline(mux, requestTimeout, "/api/events")
 }
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
@@ -394,4 +395,43 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// requestTimeout bounds every request except the event stream, so a stalled database
+// cannot hold a handler forever.
+const requestTimeout = 30 * time.Second
+
+// deadline gives each request a context that expires after d. Paths in skip are long-lived
+// streams and keep the server's own context.
+func deadline(next http.Handler, d time.Duration, skip ...string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, p := range skip {
+			if r.URL.Path == p {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), d)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// pinger is implemented by stores that can check their database connection.
+type pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// healthz answers 200 when the database answers within three seconds, otherwise 503.
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if p, ok := s.Store.(pinger); ok {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		if err := p.Ping(ctx); err != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	_, _ = w.Write([]byte("ok"))
 }

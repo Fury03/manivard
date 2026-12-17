@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -265,5 +266,39 @@ func TestDepositRefMatchesTestnet(t *testing.T) {
 	const want = "e3c66fa8278954e7205b62e4f090f163889388ac8755990dd2ff86d0c173cf1f"
 	if got := DepositRef(tx, 0); got != want {
 		t.Fatalf("DepositRef = %s, want %s", got, want)
+	}
+}
+
+type pingStore struct {
+	ledger.Store
+	err error
+}
+
+func (p pingStore) Ping(context.Context) error { return p.err }
+
+func TestHealthzReportsDatabase(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{{nil, 200}, {errors.New("down"), 503}} {
+		s := &Server{Store: pingStore{err: tc.err}}
+		rec := httptest.NewRecorder()
+		s.healthz(rec, httptest.NewRequest("GET", "/healthz", nil))
+		if rec.Code != tc.want {
+			t.Fatalf("err=%v: got %d want %d", tc.err, rec.Code, tc.want)
+		}
+	}
+}
+
+func TestDeadlineSkipsStreams(t *testing.T) {
+	var hasDeadline = map[string]bool{}
+	h := deadline(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, ok := r.Context().Deadline()
+		hasDeadline[r.URL.Path] = ok
+	}), time.Second, "/api/events")
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/events", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/deposits", nil))
+	if hasDeadline["/api/events"] || !hasDeadline["/api/deposits"] {
+		t.Fatalf("got %v", hasDeadline)
 	}
 }

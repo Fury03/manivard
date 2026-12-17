@@ -38,6 +38,7 @@ import (
 
 	manivard "github.com/Fury03/manivard/sdk/go"
 
+	"github.com/Fury03/manivard/examples/marketplace/internal/dbwatch"
 	"github.com/Fury03/manivard/examples/marketplace/internal/payments"
 	"github.com/Fury03/manivard/examples/marketplace/internal/seed"
 	"github.com/Fury03/manivard/examples/marketplace/internal/store"
@@ -124,6 +125,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	go dbwatch.Run(ctx, st.Ping, dbwatch.Config{Log: log})
 	go gw.Reconcile(ctx, 30*time.Second, reconcileAfter)
 
 	addr := env("SHOP_ADDR", "127.0.0.1:8081")
