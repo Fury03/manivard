@@ -307,6 +307,20 @@ webhooks at `/hooks/manivard`, and has the same "Demo controls" switch, so the w
 hosted database: switch the endpoint off, pay an order, switch it on and run reconciliation. Orders live in the shop's
 memory, so a restart forgets them (Manivard keeps the intents and deposits). It prices in XLM.
 
+The three cases and a sweep were run against this pair on Dec 17 with the same scripts (`MANIVARD_URL` and `SHOP_URL`
+pointing at the two hosted apps), so they are in the hosted database; the hosted Manivard runs with
+`MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute:
+
+| Case | Hosted order | Transactions |
+|---|---|---|
+| 1. Success | KK-1001, 2 XLM, `paid` | payment [`ba030bae…`](https://stellar.expert/explorer/testnet/tx/ba030bae5962ae05fdcbf6055a43760e686cffe358c00c8494ba11f9649be22d) |
+| 2. Quarantine and refund | KK-1002, 2 `TRAP`, `refunded` | payment [`f5965003…`](https://stellar.expert/explorer/testnet/tx/f5965003b23bb81ec7cfc7ff01e44643aa99d45e05d3b3d4497443b497f492ef), refund [`b9353f03…`](https://stellar.expert/explorer/testnet/tx/b9353f038d18fc808c7f6a2802b0322a3496480477c6615399dad0d4e9aa6889) |
+| 3. Webhook down, then recovered | KK-1003, 2 XLM, `paid` after recovery | payment [`eb3ad645…`](https://stellar.expert/explorer/testnet/tx/eb3ad6451c3c82549f7a6fa9bf71d35ca2bf8fd239e23215e864d74099e4bded) |
+| Sweep | 4 XLM to the treasury, recorded | [`c5946f74…`](https://stellar.expert/explorer/testnet/tx/c5946f74a220593d06384f86786cf267a9329f5e941474cc0ec6d57b81a11fbd) |
+
+The shop's orders are lost if its machine restarts, but the hosted Manivard keeps every intent, deposit, task and
+journal entry above.
+
 ## Path to production (mainnet)
 
 Everything here runs on testnet, and nothing has been deployed to mainnet. Moving to mainnet is mostly

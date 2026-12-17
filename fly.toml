@@ -9,6 +9,9 @@ primary_region = "iad"
   MANIVARD_CONTRACT = "CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K"
   MANIVARD_HTTP_ADDR = ":8080"
   MANIVARD_CHAIN_CHECK = "off"
+  # Quick retries so the webhook failure case can be watched in a minute (the default is 8 attempts from 10 s).
+  MANIVARD_WEBHOOK_MAX_ATTEMPTS = "3"
+  MANIVARD_WEBHOOK_BACKOFF = "2s"
 
 [http_service]
   internal_port = 8080
