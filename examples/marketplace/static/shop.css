@@ -243,10 +243,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .dash h2 { margin: var(--s6) 0 var(--s3); }
 .choice { align-items: center; }
 .theme-switch { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); padding: 2px; gap: 2px; }
-.theme-switch button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 3px; background: transparent; color: var(--muted); font: 400 13px var(--font-text); cursor: pointer; }
+.theme-switch button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0 var(--s2); border: 0; border-radius: 3px; background: transparent; color: var(--muted); font: 400 13px var(--font-text); cursor: pointer; }
 .theme-switch button:hover { color: var(--ink); }
 .theme-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .foot-switch { margin-top: var(--s4); }
-@media (max-width: 900px) { .theme-switch button { min-height: 44px; } .topbar .theme-switch { order: 3; } }
+@media (max-width: 900px) { .theme-switch button { min-height: 44px; min-width: 44px; } .topbar .theme-switch { order: 3; } }
 .card .by a { display: inline-block; min-height: 24px; line-height: 24px; }
 .card h3 a { display: inline-block; min-height: 24px; }
