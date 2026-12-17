@@ -381,8 +381,9 @@ three scripts, and the transactions below come from those runs. It was replaced 
 the transactions are real and Manivard's, but the order numbers belong to the old shop. The scripts were then re-run
 against the new marketplace and a local Manivard on Dec 17 (all three passed). The new marketplace was then deployed and
 run against the hosted Manivard: case 1 (payment [`9e302c9a…`](https://stellar.expert/explorer/testnet/tx/9e302c9a9a8b2aac85321e50d64104dcb4dcac3d426ba9b2739ccba60883648e), order `paid`) and case 3 (payment
-[`ac31d5b3…`](https://stellar.expert/explorer/testnet/tx/ac31d5b3b12ec2af15601a32dc5058aaf2d909a91c5cd7d5906af52a373569a2), order `paid` after recovery). Case 2 has not been re-run on the hosted pair with the new
-marketplace, because recording its refund needs the hosted operator token; the case 2 hashes above are from the old shop.
+[`ac31d5b3…`](https://stellar.expert/explorer/testnet/tx/ac31d5b3b12ec2af15601a32dc5058aaf2d909a91c5cd7d5906af52a373569a2), order `paid` after recovery). Case 2 was re-run on the hosted pair on Dec 17 (order KK-LSLQ6, deposit 46): 1 `TRAP` payment
+[`7a763b63…`](https://stellar.expert/explorer/testnet/tx/7a763b63f461398ee2cc2b083e8485813e5e4481dd5cb9f483b05fce3cc4f4ef) was quarantined for `issuer_clawback` under `manivard-testnet` v2, then refunded in
+[`44c4a3d7…`](https://stellar.expert/explorer/testnet/tx/44c4a3d70b9bf72756c4856200a48767c054355279918750352bde5f4f939638) and recorded; the order shows `refunded`. The case 2 hashes in the table above are from the old shop.
 
 | Case | Old shop's order | Transactions |
 |---|---|---|
