@@ -64,7 +64,7 @@ Status: early. Working on testnet:
 - Signed webhooks from a transactional outbox, with retries, an attempt log and a failure task, and a Go SDK
   (`sdk/go`); see "Webhooks and the Go SDK".
 
-Does not work yet: the intelligence layer is not built, reconciliation covers three mismatches (see `docs/deposit-lifecycle.md` section 10; the chain check compares balances and does not re-read events), and `/v1` has no authentication except for recording refunds and sweeps. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
+Does not work yet: free-form questions and rewording have only been run against a stand-in model API (no key has been used), reconciliation covers three mismatches (see `docs/deposit-lifecycle.md` section 10; the chain check compares balances and does not re-read events), and `/v1` has no authentication except for recording refunds and sweeps. The demo exchange UI (below) shows deposit addresses, balances and lifecycle
 states live; refunding and sweeping from the page are not connected yet. The contract is not audited; see
 [docs/security.md](docs/security.md).
 
@@ -158,7 +158,7 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 (see "Demo exchange"), `MANIVARD_HORIZON_URL`
 (where issuer flags are read; default SDF's Horizon for the network, `off` to skip) and
 `MANIVARD_CHAIN_CHECK=off` (skip comparing the contract's on-chain balances with the journal; the hosted instance turns it off because its contract held funds before its database started following it),
-`MANIVARD_OPERATOR_TOKEN` (when set, recording a refund or a sweep needs `Authorization: Bearer <token>`; the demo
+`MANIVARD_LLM_API_KEY` and `MANIVARD_LLM_MODEL` (optional; turn on the Intelligence page's questions and rewording, see `docs/intelligence.md`), `MANIVARD_OPERATOR_TOKEN` (when set, recording a refund or a sweep needs `Authorization: Bearer <token>`; the demo
 scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has one set, so recording a refund or a sweep there needs it),
 `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),
 `MANIVARD_WEBHOOK_MAX_ATTEMPTS` (delivery attempts before giving up, default 8) and `MANIVARD_WEBHOOK_BACKOFF` (first retry
@@ -252,6 +252,17 @@ both were quarantined with their reasons, about 4 s after the click. Sends are s
 Not built yet: the Refund and Sweep buttons (M6). The rest of the JSON API is `GET /api/config`,
 `POST /api/users`, `GET /api/users/{id}`, `GET /api/deposits?verdict=hold,quarantine` (the default; also `credit`),
 `POST /api/demo/send` and `GET /api/qr?data=`.
+
+## Deposit Intelligence
+
+The console's Intelligence page (`/ops/intelligence`) is optional and read-only. It shows deposit and webhook health,
+five anomaly rules (webhook failures, deposits waiting too long, seen but not credited, a quarantine spike, repeated
+payments to one intent) with their counts, thresholds and evidence links, what needs a person, and an assistant that
+explains one deposit from its decision record, policy version, journal entries and webhook deliveries, citing each
+by id. It cannot credit, hold, refund or change a policy: it works through an interface with only read methods and
+a catalogue of eight typed tools, and there is no SQL in it. With no `MANIVARD_LLM_API_KEY` everything but free-form
+questions and rewording still works. The rules, tools and limits are in `docs/intelligence.md`; the tests are
+`go test ./internal/intelligence/... ./internal/api -run Intelligence`.
 
 ## The three demo cases
 

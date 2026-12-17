@@ -15,7 +15,7 @@ focused session each; the dates are targets, the order is the rule.
 | M6 | Events: outbox, signed webhooks, retries; Go SDK | Dec 19 to Dec 21 | |
 | ✓ | **Checkpoint: the core is real** | Dec 21 21:00 | |
 | M7 | Reconciliation and the marketplace demo (three cases) | Dec 21 to Dec 23 | |
-| M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | |
+| M8 | Manivard Intelligence (anomalies, explanations, NL questions) | Dec 23 to Dec 24 | Built Dec 17; live demo-case check pending |
 | M9 | Hardening, compose, hosting, docs | Dec 25 (light) to Dec 26 | |
 | M10 | **Sleek UI and a flawless judge first run** (protected time) | Dec 26 to Dec 27 | |
 | M11 | Freeze, video, submit | Dec 28 to Dec 29 18:00 | |
@@ -262,10 +262,10 @@ Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behi
 
 **Done when**
 - [ ] In demo case 3 the webhook-failure anomaly fires with the right count and links
-- [ ] "Explain this payment and show the evidence" returns the decision record, policy version, journal entry and
-      deliveries for a real deposit
-- [ ] Tests: no tool writes; every cited id in an answer exists; with no API key everything except NL questions and
-      rephrasing still works
+- [x] "Explain this payment and show the evidence" returns the decision record, policy version, journal entry and
+      deliveries for a real deposit (Dec 17, local stack, deposit 3 of the dev contract: `docs/intelligence.md`)
+- [x] Tests: no tool writes; every cited id in an answer exists; with no API key everything except NL questions and
+      rephrasing still works (`internal/intelligence/...`, `internal/api/intelligence_test.go`)
 
 ## M9: Hardening, compose, hosting, docs (Dec 25 light, to Dec 26)
 

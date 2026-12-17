@@ -66,7 +66,7 @@ internal/deposits/        intents (payment intents, matching, expiry) and lifecy
 internal/events/          transactional outbox and dispatcher
 internal/reconciliation/  chain vs observed vs recorded vs credited vs delivered; typed tasks
 internal/chainread/       reads the contract's balance and confirms refund and sweep transactions from the RPC
-internal/intelligence/    anomalies, explanations, tools (read-only catalogue); optional
+internal/intelligence/    anomalies, explanations (read-only Reader); tools/ (fixed catalogue), assistant/ (optional LLM); optional
 internal/api/             HTTP API (/v1/payment-intents, deposits, decisions, webhook-subscriptions) and console API
 internal/umbra/           verdict engine (credit / hold / quarantine / refund), versioned policies, decision records
 internal/umbra/assayclient/  typed client for Assay's HTTP API
