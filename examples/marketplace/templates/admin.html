@@ -10,6 +10,7 @@
       <div><dt>Listed products</dt><dd>{{.Stats.Products}}<small>{{.Stats.Hidden}} hidden</small></dd></div>
       <div><dt>Needs attention</dt><dd>{{.Stats.Attention}}<small>orders</small></dd></div>
       <div><dt>Open reports</dt><dd>{{.Stats.OpenReports}}</dd></div>
+      <div><dt>Open disputes</dt><dd>{{.Stats.OpenDisputes}}<small><a href="/admin/disputes">see them</a></small></dd></div>
     </dl>
     <h2>Sellers waiting for approval</h2>
     {{if .Pending}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Shop</th><th scope="col">Location</th><th scope="col">Action</th></tr></thead><tbody>

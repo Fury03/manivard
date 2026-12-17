@@ -1,0 +1,21 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Dispute {{.D.ID}}</h1><span>{{if .Open}}<span class="st st-attn">Open</span>{{else}}<span class="st st-quiet">Resolved</span>{{end}}</span></div>
+  <div class="two">
+    <div>
+      <ol class="timeline">{{range .Msgs}}<li><time>{{datetime .At}} · {{.Name}} ({{.Role}})</time>{{.Body}}</li>{{end}}</ol>
+      {{if .Open}}
+      <form method="post" action="/disputes/{{.D.ID}}/messages"><div class="field"><label for="body">Your message</label><textarea id="body" name="body" required maxlength="2000"></textarea></div><button class="btn primary" type="submit">Send</button></form>
+      {{if eq .Role "admin"}}<h2>Resolve</h2>
+      <form method="post" action="/disputes/{{.D.ID}}/resolve"><div class="field"><label for="outcome">What was decided</label><textarea id="outcome" name="outcome" required minlength="5" maxlength="1000"></textarea><div class="hint">Both sides can read this. To refund, cancel the order's parcel and record the refund on the admin orders page first.</div></div><button class="btn" type="submit">Mark as resolved</button></form>{{end}}
+      {{else}}<div class="notice"><strong>Resolved</strong> {{datetime (derefT .D.ResolvedAt)}}. {{.D.Outcome}}</div>{{end}}
+    </div>
+    <aside class="aside">
+      <h2>About</h2>
+      <dl class="facts"><dt>Order</dt><dd>{{if eq .Role "seller"}}{{.D.OrderID}}{{else if eq .Role "admin"}}<a href="/admin/orders?show=all">{{.D.OrderID}}</a>{{else}}<a href="/account/orders/{{.D.OrderID}}">{{.D.OrderID}}</a>{{end}}</dd>
+      <dt>Buyer</dt><dd>{{.D.BuyerName}}</dd><dt>Seller</dt><dd>{{.D.SellerName}}</dd><dt>Opened</dt><dd>{{datetime .D.CreatedAt}}</dd></dl>
+      <p class="small muted">Only the buyer, this seller and the marketplace team can see this thread.</p>
+    </aside>
+  </div>
+</div>
+{{end}}

@@ -49,7 +49,13 @@ func (s *Server) orderDetail(w http.ResponseWriter, r *http.Request, u *store.Us
 			}
 		}
 	}
-	s.render(w, r, "order", http.StatusOK, map[string]any{"Title": "Order " + o.ID, "O": o, "Parts": parts, "Events": evs, "Cancellable": cancellable,
+	disputes := map[int64][]store.Dispute{}
+	if ds, err := s.Store.DisputesOfOrder(r.Context(), o.ID); err == nil {
+		for _, d := range ds {
+			disputes[d.SellerOrderID] = append(disputes[d.SellerOrderID], d)
+		}
+	}
+	s.render(w, r, "order", http.StatusOK, map[string]any{"Disputes": disputes, "Title": "Order " + o.ID, "O": o, "Parts": parts, "Events": evs, "Cancellable": cancellable,
 		"Reviewable": reviewable, "Pending": o.Status == "pending_payment" || o.Status == "verifying"})
 }
 

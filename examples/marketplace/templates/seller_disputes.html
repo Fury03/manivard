@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div><h1>Disputes</h1>
+  {{if .Rows}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Dispute</th><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Status</th></tr></thead><tbody>
+    {{range .Rows}}<tr><td><a href="/disputes/{{.ID}}">Dispute {{.ID}}</a></td><td>{{.OrderID}}</td><td>{{.BuyerName}}</td><td>{{if eq .Status "open"}}<span class="st st-attn">Open</span>{{else}}<span class="st st-quiet">Resolved</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<div class="empty"><strong>No disputes.</strong><p class="muted">If a buyer reports a problem with a parcel, it appears here and you can answer in the thread.</p></div>{{end}}</div>
+</div>
+{{end}}

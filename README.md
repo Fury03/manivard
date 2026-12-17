@@ -272,7 +272,12 @@ pages are in `examples/marketplace/templates`). It happens to use Manivard for p
 `TestOnlyTheSDKIsImported` fails if any non-test file imports more than `sdk/go`. Buyers browse, search and filter, fill
 one cart from several sellers, and pay once; the order is split into one parcel per seller, each with its own status.
 Sellers open a shop, list products with options, stock and photos, and ship their own parcels. An admin approves
-sellers, hides listings and handles orders that need a person.
+sellers, hides listings and handles orders that need a person. A buyer can open a dispute about one seller's paid parcel;
+the buyer, that seller and the admin write in one thread until the admin records an outcome (`TestDisputeThread`,
+`TestDisputeThreadIsPrivateToItsParties`). A seller's rating is the average of verified-purchase reviews of its products
+and is not shown when there are none (`TestSellerRatingsOnlyFromRealReviews`). Lighthouse on the local build (Dec 17, mobile
+preset): performance 97 to 100, accessibility 100, best practices 100, SEO 100 on the home, shop, product, sellers
+and seller pages; the dispute pages were not run through Lighthouse.
 
 Payment goes through Manivard: checkout creates a payment intent, the pay page shows the intent's `W...` address with a QR
 code, and a signed webhook marks the order paid, being checked, under review or refunded. Only a verified Manivard event
@@ -283,7 +288,7 @@ reconciled against Manivard (`TestReconcileAsksManivard`). Its "Demo controls" p
 makes the shop's webhook endpoint answer 503.
 
 What it does not do: pay sellers out (the Finances page shows what is pending and ready to settle and says so), take
-card payments, refund automatically (an admin records the refund reference), or sell real goods. The catalogue is made
+card payments, refund automatically (an admin records the refund reference; a dispute outcome is a record, not a payment), or sell real goods. The catalogue is made
 up and drawn in code; there are no photographs and no fake reviews (a review needs a delivered order). Prices are in US
 dollars and are paid in XLM at a fixed, labelled demo rate (`SHOP_XLM_PER_USD`), not a market price.
 

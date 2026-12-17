@@ -697,8 +697,8 @@ func (s *Store) SellerStats(ctx context.Context, sellerID int64) (SellerStats, e
 
 // AdminStats is the marketplace overview.
 type AdminStats struct {
-	Users, Sellers, PendingSellers, Products, Hidden, Orders, Paid, Attention, OpenReports int
-	GrossCents                                                                             int64
+	Users, Sellers, PendingSellers, Products, Hidden, Orders, Paid, Attention, OpenReports, OpenDisputes int
+	GrossCents                                                                                           int64
 }
 
 // AdminStats totals the marketplace.
@@ -709,8 +709,8 @@ func (s *Store) AdminStats(ctx context.Context) (AdminStats, error) {
 		(select count(*) from products where status = 'published'), (select count(*) from products where status = 'hidden'),
 		(select count(*) from orders), (select count(*) from orders where status = 'paid'),
 		(select count(*) from orders where flag <> '' or exists (select 1 from seller_orders so where so.order_id = orders.id and so.status = 'refund_pending')),
-		(select count(*) from reports where status = 'open'),
+		(select count(*) from reports where status = 'open'), (select count(*) from disputes where status = 'open'),
 		coalesce((select sum(total_cents) from orders where status = 'paid'), 0)`).Scan(
-		&st.Users, &st.Sellers, &st.PendingSellers, &st.Products, &st.Hidden, &st.Orders, &st.Paid, &st.Attention, &st.OpenReports, &st.GrossCents)
+		&st.Users, &st.Sellers, &st.PendingSellers, &st.Products, &st.Hidden, &st.Orders, &st.Paid, &st.Attention, &st.OpenReports, &st.OpenDisputes, &st.GrossCents)
 	return st, err
 }

@@ -15,6 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//go:embed schema_2.sql
+var schema2 string
+
 //go:embed schema.sql
 var schema string
 
@@ -86,16 +89,20 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	// One migration so far. A second would be a numbered file applied in order.
-	var have int
-	if err := tx.QueryRow(ctx, `select count(*) from schema_version where version = 1`).Scan(&have); err != nil {
-		return err
-	}
-	if have == 0 {
-		if _, err := tx.Exec(ctx, schema); err != nil {
-			return fmt.Errorf("store: apply schema: %w", err)
+	// Migrations apply in order, each once.
+	for i, sql := range []string{schema, schema2} {
+		v := i + 1
+		var have int
+		if err := tx.QueryRow(ctx, `select count(*) from schema_version where version = $1`, v).Scan(&have); err != nil {
+			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into schema_version values (1)`); err != nil {
+		if have > 0 {
+			continue
+		}
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			return fmt.Errorf("store: apply schema %d: %w", v, err)
+		}
+		if _, err := tx.Exec(ctx, `insert into schema_version values ($1)`, v); err != nil {
 			return err
 		}
 	}

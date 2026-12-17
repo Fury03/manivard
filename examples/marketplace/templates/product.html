@@ -9,7 +9,7 @@
   <div>
     <p class="tag"><a href="/shop/{{.P.Category}}">{{cat .P.Category}}</a></p>
     <h1>{{.P.Title}}</h1>
-    <p class="seller-line">by <a href="/s/{{.Seller.Slug}}">{{.Seller.Name}}</a>{{if .Seller.Verified}}<span class="verified">Verified seller</span>{{end}}
+    <p class="seller-line">by <a href="/s/{{.Seller.Slug}}">{{.Seller.Name}}</a>{{if .Seller.Verified}}<span class="verified">Verified seller</span>{{end}}{{if .SellerRating.Count}} <span class="small">· seller rated {{printf "%.1f" .SellerRating.Avg}} ({{.SellerRating.Count}})</span>{{end}}
       {{if .Card.Rating}}· <span class="stars"><span aria-hidden="true">{{stars (deref64f .Card.Rating)}}</span></span> <span class="small">{{avg .Card.Rating}} from {{.Card.Reviews}}</span>{{end}}</p>
     <p class="price">{{money .P.PriceCents}}</p>
     <div class="buybox">

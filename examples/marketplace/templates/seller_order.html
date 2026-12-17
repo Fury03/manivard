@@ -14,6 +14,7 @@
       <button class="btn primary" type="submit">{{.NextLabel}}</button></form>
     {{else if eq .Row.Status "refund_pending"}}<p class="notice">The buyer cancelled after paying. The marketplace team returns the payment; you do not need to do anything. Stock was returned to your listing.</p>
     {{else}}<p class="muted">Nothing more to do for this order.</p>{{end}}
+    {{if .Disputes}}<h2>Disputes</h2><ul class="info-list">{{range .Disputes}}<li><b><a href="/disputes/{{.ID}}">Dispute {{.ID}}</a></b><span>{{if eq .Status "open"}}<span class="st st-attn">Open</span>, reply to the buyer{{else}}Resolved: {{.Outcome}}{{end}}</span></li>{{end}}</ul>{{end}}
     {{if .Row.Tracking}}<p>Tracking: <span class="mono">{{.Row.Tracking}}</span></p>{{end}}
   </div>
 </div>

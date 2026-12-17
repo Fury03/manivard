@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -150,7 +151,7 @@ func (s *Server) product(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, "product", http.StatusOK, map[string]any{"Title": p.Title, "P": p, "Card": c, "Seller": sl, "Options": opts, "Images": imgs, "Reviews": reviews,
 		"Related": rel, "CanReview": can, "InStock": inStock, "Draft": p.Status != "published" || sl.Status != "approved",
-		"Free": store.FreeStandardOver, "Specs": splitLines(p.Specs)})
+		"Free": store.FreeStandardOver, "Specs": splitLines(p.Specs), "SellerRating": sellerRating(ctx, s.Store, sl.ID)})
 }
 
 func splitLines(s string) []string {
@@ -228,7 +229,8 @@ func (s *Server) sellers(w http.ResponseWriter, r *http.Request) {
 		cs, n, _ := s.Store.Search(r.Context(), store.Filter{SellerID: sl.ID, PageSize: 3, Sort: "popular"})
 		rows = append(rows, row{sl, cs, n})
 	}
-	s.render(w, r, "sellers", http.StatusOK, map[string]any{"Title": "Sellers", "Rows": rows})
+	ratings, _ := s.Store.SellerRatings(r.Context())
+	s.render(w, r, "sellers", http.StatusOK, map[string]any{"Title": "Sellers", "Rows": rows, "Ratings": ratings})
 }
 
 func (s *Server) sellerPage(w http.ResponseWriter, r *http.Request) {
@@ -243,7 +245,8 @@ func (s *Server) sellerPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "load the seller", err)
 		return
 	}
-	s.render(w, r, "seller", http.StatusOK, map[string]any{"Title": sl.Name, "S": sl, "Cards": cards, "Total": total})
+	ratings, _ := s.Store.SellerRatings(r.Context())
+	s.render(w, r, "seller", http.StatusOK, map[string]any{"Title": sl.Name, "S": sl, "Cards": cards, "Total": total, "Rating": ratings[sl.ID]})
 }
 
 func (s *Server) policy(name string) http.HandlerFunc {
@@ -252,4 +255,9 @@ func (s *Server) policy(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, name, http.StatusOK, map[string]any{"Title": titles[name], "Methods": store.DeliveryMethods})
 	}
+}
+
+func sellerRating(ctx context.Context, st *store.Store, id int64) store.Rating {
+	r, _ := st.SellerRatings(ctx)
+	return r[id]
 }

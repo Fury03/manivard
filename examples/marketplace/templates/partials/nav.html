@@ -3,6 +3,7 @@
 <nav aria-label="Seller workspace"><ul>
 <li><a href="/seller"{{if eq .Path "/seller"}} aria-current="page"{{end}}>Dashboard</a></li>
 <li><a href="/seller/orders"{{if hasPrefix .Path "/seller/orders"}} aria-current="page"{{end}}>Orders</a></li>
+<li><a href="/seller/disputes"{{if eq .Path "/seller/disputes"}} aria-current="page"{{end}}>Disputes</a></li>
 <li><a href="/seller/products"{{if hasPrefix .Path "/seller/products"}} aria-current="page"{{end}}>Products</a></li>
 <li><a href="/seller/finances"{{if eq .Path "/seller/finances"}} aria-current="page"{{end}}>Finances</a></li>
 <li><a href="/seller/store"{{if eq .Path "/seller/store"}} aria-current="page"{{end}}>Store details</a></li>
@@ -12,5 +13,6 @@
 <li><a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}>Overview</a></li>
 <li><a href="/admin/sellers"{{if eq .Path "/admin/sellers"}} aria-current="page"{{end}}>Sellers</a></li>
 <li><a href="/admin/products"{{if eq .Path "/admin/products"}} aria-current="page"{{end}}>Products</a></li>
+<li><a href="/admin/disputes"{{if hasPrefix .Path "/admin/disputes"}} aria-current="page"{{end}}>Disputes</a></li>
 <li><a href="/admin/orders"{{if eq .Path "/admin/orders"}} aria-current="page"{{end}}>Orders</a></li>
 {{if .Demo}}<li><a href="/demo">Demo controls</a></li>{{end}}</ul></nav></aside>{{end}}

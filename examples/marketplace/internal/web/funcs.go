@@ -117,6 +117,14 @@ var funcs = template.FuncMap{
 		}
 		return float64(*c) / 100
 	},
+	"hasOpen": func(ds []store.Dispute) bool {
+		for _, d := range ds {
+			if d.Status == "open" {
+				return true
+			}
+		}
+		return false
+	},
 	"derefs": func(p *string) string {
 		if p == nil {
 			return ""

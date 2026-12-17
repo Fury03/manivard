@@ -248,3 +248,5 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .theme-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .foot-switch { margin-top: var(--s4); }
 @media (max-width: 900px) { .theme-switch button { min-height: 44px; } .topbar .theme-switch { order: 3; } }
+.card .by a { display: inline-block; min-height: 24px; line-height: 24px; }
+.card h3 a { display: inline-block; min-height: 24px; }

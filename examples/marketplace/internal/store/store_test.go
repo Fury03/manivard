@@ -274,3 +274,80 @@ func TestSearch(t *testing.T) {
 		t.Errorf("adding a hidden listing: %v", err)
 	}
 }
+
+func TestDisputeThread(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	_ = f.st.CartAdd(ctx, "c1", f.mugVar.ID, 1)
+	o := f.order(t, "c1")
+	parts, _ := f.st.Parts(ctx, o.ID)
+	so := parts[0]
+	// An unpaid part cannot be disputed.
+	if _, err := f.st.OpenDispute(ctx, f.buyer.ID, o.ID, so.ID, "it never came"); !errors.Is(err, store.ErrForbidden) {
+		t.Fatalf("dispute on an unpaid part: %v", err)
+	}
+	_ = f.st.SetIntent(ctx, o.ID, "pi_d", "W", time.Now().Add(time.Hour))
+	_, _ = f.st.ApplyPaymentEvent(ctx, "ed", "payment_intent.paid", "pi_d", "")
+	// Someone else's order is not found.
+	if _, err := f.st.OpenDispute(ctx, f.sellerA.UserID, o.ID, so.ID, "x"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account opening a dispute: %v", err)
+	}
+	id, err := f.st.OpenDispute(ctx, f.buyer.ID, o.ID, so.ID, "The mug arrived chipped.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.st.OpenDispute(ctx, f.buyer.ID, o.ID, so.ID, "again"); !errors.Is(err, store.ErrConflict) {
+		t.Errorf("a second open dispute on the same part: %v", err)
+	}
+	if err := f.st.AddDisputeMessage(ctx, id, f.sellerA.UserID, "seller", "Sorry, send a photo and I will replace it."); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := f.st.Dispute(ctx, id)
+	if d.Status != "open" || d.SellerUserID != f.sellerA.UserID || d.BuyerID != f.buyer.ID {
+		t.Errorf("dispute %+v", d)
+	}
+	if st, _ := f.st.AdminStats(ctx); st.OpenDisputes != 1 {
+		t.Errorf("open disputes = %d, want 1", st.OpenDisputes)
+	}
+	admin, _ := f.st.CreateUser(ctx, "admin@example.com", "Admin", "x", "admin")
+	if err := f.st.ResolveDispute(ctx, id, admin.ID, "Seller will send a replacement."); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.st.AddDisputeMessage(ctx, id, f.buyer.ID, "buyer", "more"); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("a message on a resolved dispute: %v", err)
+	}
+	if err := f.st.ResolveDispute(ctx, id, admin.ID, "again"); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("resolving twice: %v", err)
+	}
+	msgs, _ := f.st.DisputeMessages(ctx, id)
+	if len(msgs) != 3 || msgs[0].Role != "buyer" || msgs[2].Role != "admin" {
+		t.Errorf("thread %+v", msgs)
+	}
+	// A resolved part can be disputed again.
+	if _, err := f.st.OpenDispute(ctx, f.buyer.ID, o.ID, so.ID, "still wrong"); err != nil {
+		t.Errorf("a new dispute after resolution: %v", err)
+	}
+}
+
+func TestSellerRatingsOnlyFromRealReviews(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if r, _ := f.st.SellerRatings(ctx); len(r) != 0 {
+		t.Errorf("ratings with no reviews: %v", r)
+	}
+	_ = f.st.CartAdd(ctx, "c1", f.mugVar.ID, 1)
+	o := f.order(t, "c1")
+	_ = f.st.SetIntent(ctx, o.ID, "pi_r", "W", time.Now().Add(time.Hour))
+	_, _ = f.st.ApplyPaymentEvent(ctx, "er", "payment_intent.paid", "pi_r", "")
+	parts, _ := f.st.Parts(ctx, o.ID)
+	for _, to := range []string{"processing", "shipped", "delivered"} {
+		_ = f.st.SetFulfilment(ctx, parts[0].ID, f.sellerA.ID, to, "")
+	}
+	if err := f.st.AddReview(ctx, f.buyer.ID, f.mug.ID, 4, "Good."); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := f.st.SellerRatings(ctx)
+	if got := r[f.sellerA.ID]; got.Count != 1 || got.Avg != 4 {
+		t.Errorf("rating %+v, want 4 from 1 review", got)
+	}
+}

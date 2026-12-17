@@ -404,7 +404,8 @@ func (s *Server) sellerOrder(w http.ResponseWriter, r *http.Request, u *store.Us
 		return
 	}
 	next := map[string]string{"paid": "processing", "processing": "shipped", "shipped": "delivered"}[row.Status]
-	s.render(w, r, "seller_order", http.StatusOK, map[string]any{"Title": "Order " + row.OrderID, "S": sl, "Row": row, "Next": next,
+	disputes, _ := s.Store.DisputesOfSellerOrder(r.Context(), row.ID)
+	s.render(w, r, "seller_order", http.StatusOK, map[string]any{"Disputes": disputes, "Title": "Order " + row.OrderID, "S": sl, "Row": row, "Next": next,
 		"NextLabel": map[string]string{"processing": "Start preparing", "shipped": "Mark as shipped", "delivered": "Mark as delivered"}[next],
 		"CanCancel": row.Status == "paid" || row.Status == "processing"})
 }

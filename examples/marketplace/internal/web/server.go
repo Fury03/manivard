@@ -111,6 +111,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /account", s.auth("", s.account))
 	mux.HandleFunc("GET /account/orders/{id}", s.auth("", s.orderDetail))
 	mux.HandleFunc("POST /account/orders/{id}/cancel", s.auth("", s.cancelOrder))
+	mux.HandleFunc("POST /account/orders/{id}/dispute", s.auth("", s.openDispute))
+	mux.HandleFunc("GET /disputes/{id}", s.auth("", s.disputePage))
+	mux.HandleFunc("POST /disputes/{id}/messages", s.auth("", s.disputeReply))
+	mux.HandleFunc("POST /disputes/{id}/resolve", s.auth("admin", s.disputeResolve))
 
 	// Seller workspace.
 	mux.HandleFunc("GET /sell", s.sellLanding)
@@ -130,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /seller/store", s.auth("seller", s.storeForm))
 	mux.HandleFunc("POST /seller/store", s.auth("seller", s.storeSave))
 	mux.HandleFunc("GET /seller/finances", s.auth("seller", s.finances))
+	mux.HandleFunc("GET /seller/disputes", s.auth("seller", s.sellerDisputes))
 
 	// Admin.
 	mux.HandleFunc("GET /admin", s.auth("admin", s.adminHome))
@@ -138,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/products", s.auth("admin", s.adminProducts))
 	mux.HandleFunc("POST /admin/products/{id}", s.auth("admin", s.adminProductSet))
 	mux.HandleFunc("GET /admin/orders", s.auth("admin", s.adminOrders))
+	mux.HandleFunc("GET /admin/disputes", s.auth("admin", s.adminDisputes))
 	mux.HandleFunc("POST /admin/orders/{id}", s.auth("admin", s.adminOrderSet))
 	mux.HandleFunc("POST /admin/reports/{id}", s.auth("admin", s.adminReportClose))
 

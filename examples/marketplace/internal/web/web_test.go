@@ -61,7 +61,12 @@ func newSite(t *testing.T) site {
 	t.Cleanup(ts.Close)
 
 	ctx := context.Background()
-	su, _ := st.CreateUser(ctx, "seller@example.com", "Seller", "x", "seller")
+	hash, _ := web.HashPassword("seller-pass")
+	su, _ := st.CreateUser(ctx, "seller@example.com", "Seller", hash, "seller")
+	ah, _ := web.HashPassword("admin-pass")
+	if _, err := st.CreateUser(ctx, "admin@example.com", "Admin", ah, "admin"); err != nil {
+		t.Fatal(err)
+	}
 	sl, err := st.CreateSeller(ctx, store.Seller{UserID: su.ID, Slug: "clay", Name: "Clay", Location: "Porto", Status: "approved"})
 	if err != nil {
 		t.Fatal(err)
@@ -255,3 +260,76 @@ func TestSellerOpensShopAndNeedsApproval(t *testing.T) {
 }
 
 func itoa(n int64) string { return big.NewInt(n).String() }
+
+func login(t *testing.T, c *http.Client, base, email, pass string) {
+	t.Helper()
+	if code, _, _ := post(t, c, base+"/login", url.Values{"email": {email}, "password": {pass}}); code != http.StatusSeeOther {
+		t.Fatalf("login %s: %d", email, code)
+	}
+}
+
+func TestDisputeThreadIsPrivateToItsParties(t *testing.T) {
+	s := newSite(t)
+	ctx := context.Background()
+	buyer := browser(t)
+	register(t, buyer, s.URL, "buyer@example.com")
+	post(t, buyer, s.URL+"/cart/add", url.Values{"variant_id": {itoa(s.V.ID)}, "qty": {"1"}})
+	_, _, h := post(t, buyer, s.URL+"/checkout", url.Values{"name": {"B"}, "email": {"buyer@example.com"}, "line1": {"1 Road"}, "city": {"Lagos"}, "postcode": {"1"}, "country": {"NG"}, "delivery": {"standard"}})
+	orderID := strings.TrimPrefix(h.Get("Location"), "/pay/")
+	parts, _ := s.St.Parts(ctx, orderID)
+	part := itoa(parts[0].ID)
+
+	// Not paid yet: refused with a message.
+	code, _, h := post(t, buyer, s.URL+"/account/orders/"+orderID+"/dispute", url.Values{"part": {part}, "body": {"The cup arrived broken."}})
+	if code != http.StatusSeeOther || !strings.Contains(h.Get("Location"), "err=") {
+		t.Fatalf("dispute before payment: %d %s", code, h.Get("Location"))
+	}
+	if _, err := s.St.ApplyPaymentEvent(ctx, "e1", "payment_intent.paid", "pi_"+orderID, ""); err != nil {
+		t.Fatal(err)
+	}
+	code, _, h = post(t, buyer, s.URL+"/account/orders/"+orderID+"/dispute", url.Values{"part": {part}, "body": {"The cup arrived broken."}})
+	if code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), "/disputes/") {
+		t.Fatalf("open dispute: %d %s", code, h.Get("Location"))
+	}
+	path := strings.SplitN(h.Get("Location"), "?", 2)[0]
+
+	if _, body, _ := get(t, buyer, s.URL+path); !strings.Contains(body, "arrived broken") {
+		t.Error("the buyer cannot read their own dispute")
+	}
+	seller := browser(t)
+	login(t, seller, s.URL, "seller@example.com", "seller-pass")
+	if code, body, _ := get(t, seller, s.URL+path); code != http.StatusOK || !strings.Contains(body, "arrived broken") {
+		t.Fatalf("the seller cannot read the dispute: %d", code)
+	}
+	if code, _, _ := post(t, seller, s.URL+path+"/messages", url.Values{"body": {"Please send a photo."}}); code != http.StatusSeeOther {
+		t.Errorf("seller reply: %d", code)
+	}
+	// A stranger sees nothing, and neither buyer nor seller can resolve it.
+	other := browser(t)
+	register(t, other, s.URL, "other@example.com")
+	if code, _, _ := get(t, other, s.URL+path); code != http.StatusNotFound {
+		t.Errorf("a stranger reads the dispute: %d", code)
+	}
+	if code, _, _ := post(t, buyer, s.URL+path+"/resolve", url.Values{"outcome": {"all good"}}); code != http.StatusForbidden {
+		t.Errorf("the buyer resolving: %d", code)
+	}
+	admin := browser(t)
+	login(t, admin, s.URL, "admin@example.com", "admin-pass")
+	if _, body, _ := get(t, admin, s.URL+path); !strings.Contains(body, "Please send a photo") {
+		t.Error("the admin cannot read the thread")
+	}
+	if code, _, _ := post(t, admin, s.URL+path+"/resolve", url.Values{"outcome": {"Seller replaces the cup."}}); code != http.StatusSeeOther {
+		t.Errorf("admin resolving: %d", code)
+	}
+	if _, body, _ := get(t, buyer, s.URL+path); !strings.Contains(body, "Seller replaces the cup.") || strings.Contains(body, "Your message") {
+		t.Error("a resolved dispute should show its outcome and take no more messages")
+	}
+}
+
+func TestSellerRatingShownOnlyWithReviews(t *testing.T) {
+	s := newSite(t)
+	_, body, _ := get(t, browser(t), s.URL+"/s/clay")
+	if !strings.Contains(body, "No reviews yet") || strings.Contains(body, "★") {
+		t.Error("a seller with no reviews must not show a rating")
+	}
+}

@@ -13,6 +13,12 @@
         {{if .Tracking}}<p class="small"><span class="muted">Tracking:</span> <span class="mono">{{.Tracking}}</span></p>{{end}}
         {{if .RefundRef}}<p class="small"><span class="muted">Refund reference:</span> <span class="mono">{{.RefundRef}}</span></p>{{end}}
         <div class="sum"><div><span>Items</span><span>{{money .SubtotalCents}}</span></div><div><span>Delivery</span><span>{{money .DeliveryCents}}</span></div></div>
+        {{$ds := index $.Disputes .ID}}
+        {{range $ds}}<p class="small"><a href="/disputes/{{.ID}}">Dispute {{.ID}}</a> · {{if eq .Status "open"}}<span class="st st-attn">Open</span>{{else}}<span class="st st-quiet">Resolved</span>{{end}}</p>{{end}}
+        {{if and (or (eq .Status "paid") (eq .Status "processing") (eq .Status "shipped") (eq .Status "delivered")) (not (hasOpen $ds))}}<details class="fold"><summary>Something wrong with this parcel?</summary>
+          <form method="post" action="/account/orders/{{$.O.ID}}/dispute"><input type="hidden" name="part" value="{{.ID}}">
+            <div class="field"><label for="d{{.ID}}">What went wrong?</label><textarea id="d{{.ID}}" name="body" required minlength="10" maxlength="2000"></textarea><div class="hint">{{.SellerName}} and the marketplace team will see this and can reply.</div></div>
+            <button class="btn" type="submit">Open a dispute</button></form></details>{{end}}
       </section>{{end}}
       <h2>Timeline</h2>
       <ol class="timeline">{{range .Events}}<li><time>{{datetime .At}}</time>{{.Text}}</li>{{end}}</ol>

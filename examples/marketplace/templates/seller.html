@@ -6,6 +6,7 @@
     <h1>{{.S.Name}}</h1>
     <p class="lede muted prose">{{.S.Tagline}}</p>
     <p class="prose">{{.S.About}}</p>
+    <p class="small">{{if .Rating.Count}}<span class="stars" aria-label="Rated {{printf "%.1f" .Rating.Avg}} of 5 from {{.Rating.Count}} reviews">{{stars .Rating.Avg}}</span> {{printf "%.1f" .Rating.Avg}} from {{.Rating.Count}} verified {{if eq .Rating.Count 1}}review{{else}}reviews{{end}}{{else}}<span class="muted">No reviews yet</span>{{end}}</p>
     <p class="small muted">{{if .S.Verified}}Verified seller · {{end}}Contact: <a href="mailto:{{.S.ContactEmail}}">{{.S.ContactEmail}}</a>{{if .S.Seeded}} · Demo shop with made-up products{{end}}</p>
   </section>
   <section class="section">
