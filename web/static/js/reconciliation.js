@@ -27,11 +27,12 @@ export async function reconciliationPage(c) {
       h("p", { class: "lede" }, "Manivard checks each credit and each event against what should follow from it, every 30 seconds. A mismatch becomes a task; a safe re-drive fixes what it can and closes the task.")),
     result, body);
 
-  const load = async () => ((await api(`/v1/reconciliation-tasks${f ? `?status=${f}` : ""}`)) || {}).tasks || [];
+  const load = async () => (await api(`/v1/reconciliation-tasks${f ? `?status=${f}` : ""}`)) || {};
   const stop = loading(body, "Loading tasks…");
-  let list;
+  let list, meta;
   try {
-    list = await load();
+    meta = await load();
+    list = meta.tasks || [];
   } catch (err) {
     stop();
     if (gen === state.gen) mount(body, errorBox(err, () => reconciliationPage(c)));
@@ -49,7 +50,8 @@ export async function reconciliationPage(c) {
         f === "open" ? "Every credit has its event delivered and every cleared deposit is credited." : "Closed tasks appear here with how they were settled."));
       return;
     }
-    mount(body, filterBar, h("div", { class: "table-wrap stack", tabindex: "0", role: "region", "aria-label": "Reconciliation tasks" }, h("table", {},
+    const more = meta.truncated ? h("p", { class: "sub" }, `Showing the newest ${list.length} of ${meta.total} tasks. Filter by Open to see what needs attention.`) : null;
+    mount(body, filterBar, more, h("div", { class: "table-wrap stack", tabindex: "0", role: "region", "aria-label": "Reconciliation tasks" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "State"), h("th", { scope: "col" }, "Task"), h("th", { scope: "col" }, "What was found"),
         h("th", { scope: "col" }, "Opened"), h("th", { scope: "col" }, "Deposit"))),
       h("tbody", {}, list.map((t) => {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -30,10 +31,25 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "read the reconciliation tasks", err)
 		return
 	}
+	// Newest first, capped: the table can hold many thousands of closed tasks, and one response must not.
+	limit := 200
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 1000 {
+			writeError(w, http.StatusBadRequest, "limit is a number from 1 to 1000")
+			return
+		}
+		limit = n
+	}
 	out := []Task{}
+	total := 0
 	for i := len(all) - 1; i >= 0; i-- {
 		t := all[i]
 		if status != "" && t.Status != status {
+			continue
+		}
+		total++
+		if len(out) >= limit {
 			continue
 		}
 		task := Task{ID: t.ID, Type: t.Type, Status: t.Status, DepositID: t.DepositID, IntentID: t.IntentID,
@@ -44,7 +60,7 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, task)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tasks": out})
+	writeJSON(w, http.StatusOK, map[string]any{"tasks": out, "total": total, "truncated": total > len(out)})
 }
 
 // runReconciliation is POST /v1/reconciliation/run: one pass now, and what it did.
