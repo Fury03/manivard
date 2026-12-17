@@ -69,6 +69,24 @@ asset reaching the treasury by mistake. It does not protect against a compromise
 | Stellar Asset Contracts | Balances and transfers are the SAC's. An issuer with clawback can take tokens back from the contract. |
 | The watcher (`manivardd`, M3) | Decides which deposit a refund is for, and its `deposit_ref`. The contract cannot check that a refund matches a real deposit. |
 
+## The HTTP API is open except for three operator routes
+
+This is a demo, and its API is not production-ready. The routes in `internal/api/api.go` fall into two groups:
+
+- **Needs `MANIVARD_OPERATOR_TOKEN`** (sent as `Authorization: Bearer <token>`, compared in constant time):
+  `POST /v1/deposits/{id}/refund`, `POST /v1/treasury/sweeps` and `POST /v1/intelligence/ask`. With no token set, the
+  server accepts them without one, so a deployment must set it. The hosted instance has one set.
+- **No authentication at all:** every other `/v1` and `/api` route, including `POST /v1/payment-intents`,
+  `POST /v1/webhook-subscriptions`, `POST /v1/webhook-deliveries/{id}/retry`, `POST /v1/reconciliation/run`, and every
+  read (deposits, intents, treasury, reconciliation tasks, webhook deliveries, intelligence). Anyone who can reach the
+  server can create intents and accounts, register a webhook subscription (the signing secret is returned once to its
+  creator) and read every deposit and address.
+- **Mitigations that exist:** the token-gated routes only *record* a refund or sweep and check it against the contract's
+  own events first; the admin key that signs them never reaches the server; webhook targets that resolve to private or
+  loopback addresses are refused unless `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1`; nothing in the API can move funds.
+- **What production needs:** per-customer API keys on every `/v1` route, scoped by customer, with rate limits, and the
+  console behind a sign-in. None of that is built.
+
 ## Known limits
 
 - Refunds trust the admin about amount and recipient. The contract cannot see which deposit came from whom.
