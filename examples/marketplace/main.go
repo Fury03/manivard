@@ -18,6 +18,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -256,9 +257,9 @@ func (s *shop) checkout(w http.ResponseWriter, r *http.Request) {
 	if customer == "" {
 		customer = "guest"
 	}
-	s.mu.Lock()
-	id := fmt.Sprintf("KK-%04d", len(s.list)+1001)
-	s.mu.Unlock()
+	// Orders live in memory, so a counter would restart at the same numbers after a restart and
+	// collide with intents Manivard still holds (it refuses a second intent for one order id).
+	id := newOrderID()
 	pi, err := s.client.CreatePaymentIntent(r.Context(), manivard.PaymentIntentParams{
 		CustomerID: customer, OrderID: id, Asset: s.assetID, Amount: p.Price})
 	if err != nil {
@@ -477,4 +478,15 @@ func (s *shop) handle(ev manivard.Event) {
 	if len(s.log) > 50 {
 		s.log = s.log[len(s.log)-50:]
 	}
+}
+
+// newOrderID returns "KK-" and five characters that are easy to read out: no 0, 1, I or O.
+func newOrderID() string {
+	const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+	b := make([]byte, 5)
+	_, _ = rand.Read(b)
+	for i := range b {
+		b[i] = alphabet[int(b[i])%len(alphabet)]
+	}
+	return "KK-" + string(b)
 }
