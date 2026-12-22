@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Payments</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{template "acctnav" "payments"}}
+  {{if .Rows}}<div class="table-wrap" tabindex="0"><table>
+    <thead><tr><th scope="col">Paid</th><th scope="col">Order</th><th scope="col" class="num">Amount</th><th scope="col">Paid to</th><th scope="col">Status</th></tr></thead>
+    <tbody>{{range .Rows}}<tr>
+      <td>{{if .PaidAt}}{{date .PaidAt}}{{else}}&nbsp;{{end}}</td>
+      <td><a href="/account/orders/{{.ID}}">{{.ID}}</a></td>
+      <td class="num">{{.Amount}} {{.Asset}}<div class="muted small">{{money .TotalCents}}</div></td>
+      <td><code class="mono small">{{.PayAddress}}</code></td>
+      <td>{{template "status" .Status}}</td></tr>{{end}}</tbody></table></div>
+  <p class="muted small">Payments are Stellar transfers to the order's own deposit address. Open an order to see its timeline.</p>
+  {{else}}<div class="empty"><strong>No payments yet.</strong><p class="muted">An order shows here once its payment has been received.</p><a class="btn primary" href="/shop">Browse the shop</a></div>{{end}}
+</div>
+{{end}}

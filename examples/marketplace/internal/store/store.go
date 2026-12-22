@@ -18,6 +18,9 @@ import (
 //go:embed schema_2.sql
 var schema2 string
 
+//go:embed schema_3.sql
+var schema3 string
+
 //go:embed schema.sql
 var schema string
 
@@ -118,7 +121,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	defer tx.Rollback(ctx)
 	// Migrations apply in order, each once.
-	for i, sql := range []string{schema, schema2} {
+	for i, sql := range []string{schema, schema2, schema3} {
 		v := i + 1
 		var have int
 		if err := tx.QueryRow(ctx, `select count(*) from schema_version where version = $1`, v).Scan(&have); err != nil {

@@ -1,6 +1,7 @@
 {{define "content"}}
 <div class="wrap section">
   <div class="head"><h1>Your orders</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{template "acctnav" "orders"}}
   {{if .Rows}}<div class="table-wrap" tabindex="0"><table>
     <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Parcels</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
     <tbody>{{range .Rows}}<tr>

@@ -351,3 +351,31 @@ func TestSellerRatingsOnlyFromRealReviews(t *testing.T) {
 		t.Errorf("rating %+v, want 4 from 1 review", got)
 	}
 }
+
+// TestSavedItems: saving twice toggles, and a product taken off sale leaves the list.
+func TestSavedItems(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if on, err := f.st.ToggleSaved(ctx, f.buyer.ID, f.mug.ID); err != nil || !on {
+		t.Fatalf("first toggle: on=%v err=%v", on, err)
+	}
+	if _, err := f.st.ToggleSaved(ctx, f.buyer.ID, f.tote.ID); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := f.st.SavedCards(ctx, f.buyer.ID)
+	if err != nil || len(cards) != 2 || cards[0].Slug != "tote" {
+		t.Fatalf("want 2 cards, newest first: %v %v", cards, err)
+	}
+	if on, _ := f.st.ToggleSaved(ctx, f.buyer.ID, f.mug.ID); on {
+		t.Fatal("second toggle should remove")
+	}
+	if saved, _ := f.st.IsSaved(ctx, f.buyer.ID, f.mug.ID); saved {
+		t.Fatal("still saved")
+	}
+	if _, err := f.st.DB.Exec(ctx, `update products set status = 'hidden' where id = $1`, f.tote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if cards, _ := f.st.SavedCards(ctx, f.buyer.ID); len(cards) != 0 {
+		t.Fatalf("hidden product should drop off: %v", cards)
+	}
+}

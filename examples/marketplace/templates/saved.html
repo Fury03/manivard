@@ -1,0 +1,8 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Saved items</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{template "acctnav" "saved"}}
+  {{if .Cards}}{{template "cards" .Cards}}
+  {{else}}<div class="empty"><strong>Nothing saved yet.</strong><p class="muted">Use Save on a product page to keep it here. Items that are no longer on sale drop off the list.</p><a class="btn primary" href="/shop">Browse the shop</a></div>{{end}}
+</div>
+{{end}}

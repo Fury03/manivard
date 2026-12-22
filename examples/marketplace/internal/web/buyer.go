@@ -135,9 +135,10 @@ func (s *Server) product(w http.ResponseWriter, r *http.Request) {
 			rel = append(rel, x)
 		}
 	}
-	can := false
+	can, saved := false, false
 	if u != nil {
 		can, _ = s.Store.CanReview(ctx, u.ID, p.ID)
+		saved, _ = s.Store.IsSaved(ctx, u.ID, p.ID)
 	}
 	type opt struct {
 		store.Variant
@@ -149,7 +150,7 @@ func (s *Server) product(w http.ResponseWriter, r *http.Request) {
 		opts = append(opts, opt{v, v.Price(p)})
 		inStock = inStock || v.Stock > 0
 	}
-	s.render(w, r, "product", http.StatusOK, map[string]any{"Title": p.Title, "P": p, "Card": c, "Seller": sl, "Options": opts, "Images": imgs, "Reviews": reviews,
+	s.render(w, r, "product", http.StatusOK, map[string]any{"Title": p.Title, "P": p, "Card": c, "Saved": saved, "Seller": sl, "Options": opts, "Images": imgs, "Reviews": reviews,
 		"Related": rel, "CanReview": can, "InStock": inStock, "Draft": p.Status != "published" || sl.Status != "approved",
 		"Free": store.FreeStandardOver, "Specs": splitLines(p.Specs), "SellerRating": sellerRating(ctx, s.Store, sl.ID)})
 }

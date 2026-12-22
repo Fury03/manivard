@@ -23,6 +23,7 @@
         <div class="inline-form"><div class="field"><label for="qty">Quantity</label><input class="qty" id="qty" type="number" name="qty" value="1" min="1" max="20"></div>
         <button class="btn primary" type="submit">Add to cart</button></div>
       </form>
+      <form method="post" action="/saved/{{.P.Slug}}" class="save"><input type="hidden" name="next" value="/p/{{.P.Slug}}"><button class="btn" type="submit"{{if .Saved}} aria-pressed="true"{{else}} aria-pressed="false"{{end}}>{{if .Saved}}Saved: remove{{else}}Save for later{{end}}</button></form>
     {{else}}<p><strong>{{if .Draft}}Not for sale yet.{{else}}Sold out.{{end}}</strong> <span class="muted">{{if not .Draft}}Look at <a href="/s/{{.Seller.Slug}}">other things from {{.Seller.Name}}</a>.{{end}}</span></p>{{end}}
     </div>
     <p>{{.P.Description}}</p>
