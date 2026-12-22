@@ -302,3 +302,20 @@ func TestDeadlineSkipsStreams(t *testing.T) {
 		t.Fatalf("got %v", hasDeadline)
 	}
 }
+
+func TestConfigReportsPolicyAndTokenStateButNeverTheToken(t *testing.T) {
+	s := &Server{Store: ledger.NewMemory(), Network: "testnet", Contract: "CABC", PolicyID: "manivard-testnet", PolicyVersion: 2, PolicyHash: "abc123", OperatorToken: "super-secret-token", Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	s.config(rec, httptest.NewRequest("GET", "/api/config", nil))
+	body := rec.Body.String()
+	if strings.Contains(body, "super-secret-token") {
+		t.Fatalf("the operator token leaked: %s", body)
+	}
+	var cfg configResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.OperatorToken || cfg.Policy == nil || cfg.Policy.Version != 2 || cfg.Policy.ID != "manivard-testnet" || cfg.Assistant {
+		t.Fatalf("config %+v", cfg)
+	}
+}

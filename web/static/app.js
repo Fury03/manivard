@@ -8,6 +8,7 @@ import { webhooksPage } from "./js/webhooks.js";
 import { reconciliationPage } from "./js/reconciliation.js";
 import { treasuryPage } from "./js/treasury.js";
 import { intelligencePage } from "./js/intelligence.js";
+import { developersPage } from "./js/developers.js";
 import { themeSwitch } from "./js/theme.js";
 
 const main = document.getElementById("main");
@@ -19,6 +20,7 @@ const items = [
   { key: "reconciliation", label: "Reconciliation", short: "Recon", href: "/ops/reconciliation", glyph: "reconcile", group: "Console" },
   { key: "treasury", label: "Treasury", short: "Treasury", href: "/ops/treasury", glyph: "treasury", group: "Console" },
   { key: "intelligence", label: "Intelligence", short: "Insight", href: "/ops/intelligence", glyph: "intelligence", group: "Console" },
+  { key: "developers", label: "Developers", short: "Dev", href: "/ops/developers", glyph: "developers", group: "Console", desk: true },
   { key: "topup", label: "Top-up account", short: "Top up", href: "/", glyph: "topup", group: "Demo" },
 ];
 
@@ -31,7 +33,7 @@ function buildNav() {
   }
   buildCollapse();
   const tabs = document.getElementById("tabs");
-  for (const it of items) tabs.append(h("a", { href: it.href, "data-nav": it.key }, icon(it.glyph, 22), it.short));
+  for (const it of items) if (!it.desk) tabs.append(h("a", { href: it.href, "data-nav": it.key }, icon(it.glyph, 22), it.short));
 }
 
 function buildCollapse() {
@@ -85,6 +87,7 @@ function route() {
   if (path === "/ops/reconciliation") return reconciliationPage(c);
   if (path === "/ops/treasury") return treasuryPage(c);
   if (path === "/ops/intelligence") return intelligencePage(c);
+  if (path === "/ops/developers") return developersPage(c);
   if ((m = path.match(/^\/u\/([^/]+)$/))) return account(c, decodeURIComponent(m[1]));
   if (path === "/") return home(c);
   return notFound(c);
@@ -99,7 +102,7 @@ function notFound(c) {
       "Check the address, or go to ", h("a", { href: "/ops" }, "Deposits"), "."));
 }
 
-const known = /^\/(?:|ops(?:\/(?:deposits\/\d+|intents(?:\/[^/]+)?|webhooks|reconciliation|treasury|intelligence))?|u\/[^/]+)$/;
+const known = /^\/(?:|ops(?:\/(?:deposits\/\d+|intents(?:\/[^/]+)?|webhooks|reconciliation|treasury|intelligence|developers))?|u\/[^/]+)$/;
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a");

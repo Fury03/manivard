@@ -65,6 +65,10 @@ type Server struct {
 	IntelConfig intelligence.Config
 	// Reconciler, if set, serves the reconciliation endpoints.
 	Reconciler *reconciliation.Reconciler
+	// PolicyID, PolicyVersion and PolicyHash name the Umbra policy in force; the Developers page shows them.
+	PolicyID      string
+	PolicyVersion int
+	PolicyHash    string
 	// Static is the web UI, served at /.
 	Static fs.FS
 	Log    *slog.Logger
@@ -237,6 +241,18 @@ type configResponse struct {
 	Wallet bool `json:"wallet"`
 	// Demo lists the assets /api/demo/send can send; empty when it is off.
 	Demo []demoAsset `json:"demo"`
+	// Policy is the Umbra policy in force. Never set when the server was built without one.
+	Policy *policyInfo `json:"policy,omitempty"`
+	// OperatorToken says whether the operator routes demand a token (the token itself is never sent);
+	// Assistant says whether the intelligence assistant has a key.
+	OperatorToken bool `json:"operator_token"`
+	Assistant     bool `json:"assistant"`
+}
+
+type policyInfo struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+	Hash    string `json:"hash"`
 }
 
 type demoAsset struct {
@@ -256,6 +272,11 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Allow = append(c.Allow, x)
 	}
+	if s.PolicyID != "" {
+		c.Policy = &policyInfo{ID: s.PolicyID, Version: s.PolicyVersion, Hash: s.PolicyHash}
+	}
+	c.OperatorToken = s.OperatorToken != ""
+	c.Assistant = s.Assistant != nil
 	c.Demo = []demoAsset{}
 	if s.Demo != nil {
 		for _, a := range s.Demo.Assets() {
