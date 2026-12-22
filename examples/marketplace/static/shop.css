@@ -257,3 +257,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .tabs-row a:hover, .tabs-row a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
 form.save { margin-top: var(--s3); }
 form.save .btn { font-size: 14px; }
+
+/* Sales chart: flat bars in the accent, no gridlines; the numbers are in each bar's title and the stats above. */
+.chart { width: 100%; height: 160px; display: block; margin: var(--s3) 0 var(--s1); }
+.chart rect { fill: var(--accent); }
+.chart rect:hover { fill: var(--ink); }
+.chart-axis { display: flex; justify-content: space-between; margin-bottom: var(--s5); }

@@ -35,6 +35,7 @@ func statusTone(s string) string {
 
 var funcs = template.FuncMap{
 	"money":    store.Money,
+	"avgCents": func(total int64, n int) string { return store.Money(total / int64(n)) },
 	"cat":      store.CategoryName,
 	"word":     func(s string) string { return orDefault(orderWords[s], strings.ReplaceAll(s, "_", " ")) },
 	"flagWord": func(s string) string { return orDefault(flagWords[s], strings.ReplaceAll(s, "_", " ")) },

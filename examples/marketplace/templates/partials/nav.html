@@ -5,6 +5,7 @@
 <li><a href="/seller/orders"{{if hasPrefix .Path "/seller/orders"}} aria-current="page"{{end}}>Orders</a></li>
 <li><a href="/seller/disputes"{{if eq .Path "/seller/disputes"}} aria-current="page"{{end}}>Disputes</a></li>
 <li><a href="/seller/products"{{if hasPrefix .Path "/seller/products"}} aria-current="page"{{end}}>Products</a></li>
+<li><a href="/seller/sales"{{if eq .Path "/seller/sales"}} aria-current="page"{{end}}>Sales</a></li>
 <li><a href="/seller/finances"{{if eq .Path "/seller/finances"}} aria-current="page"{{end}}>Finances</a></li>
 <li><a href="/seller/store"{{if eq .Path "/seller/store"}} aria-current="page"{{end}}>Store details</a></li>
 <li><a href="/s/{{.S.Slug}}">View your shop</a></li></ul></nav></aside>{{end}}

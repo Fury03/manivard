@@ -379,3 +379,37 @@ func TestSavedItems(t *testing.T) {
 		t.Fatalf("hidden product should drop off: %v", cards)
 	}
 }
+
+// TestSellerAnalytics: only paid parcels count, days are filled with zeros, and the top list ranks by value.
+func TestSellerAnalytics(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if err := f.st.CartAdd(ctx, "c1", f.mugVar.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	o := f.order(t, "c1")
+	days, err := f.st.SellerDays(ctx, f.sellerA.ID, 30)
+	if err != nil || len(days) != 30 {
+		t.Fatalf("want 30 days: %d %v", len(days), err)
+	}
+	for _, d := range days {
+		if d.Cents != 0 {
+			t.Fatalf("an unpaid order counted: %+v", d)
+		}
+	}
+	if _, err := f.st.MarkPaidVerified(ctx, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	days, _ = f.st.SellerDays(ctx, f.sellerA.ID, 30)
+	last := days[len(days)-1]
+	if last.Cents != 4800 || last.Orders != 1 {
+		t.Fatalf("today should hold the mug order: %+v", last)
+	}
+	top, err := f.st.SellerTop(ctx, f.sellerA.ID, 30, 5)
+	if err != nil || len(top) != 1 || top[0].Units != 2 || top[0].Cents != 4800 {
+		t.Fatalf("top %+v %v", top, err)
+	}
+	if other, _ := f.st.SellerTop(ctx, f.sellerB.ID, 30, 5); len(other) != 0 {
+		t.Fatalf("another seller's sales leaked: %+v", other)
+	}
+}

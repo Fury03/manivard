@@ -136,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /seller/orders/{id}", s.auth("seller", s.fulfil))
 	mux.HandleFunc("GET /seller/store", s.auth("seller", s.storeForm))
 	mux.HandleFunc("POST /seller/store", s.auth("seller", s.storeSave))
+	mux.HandleFunc("GET /seller/sales", s.auth("seller", s.sellerAnalytics))
 	mux.HandleFunc("GET /seller/finances", s.auth("seller", s.finances))
 	mux.HandleFunc("GET /seller/disputes", s.auth("seller", s.sellerDisputes))
 

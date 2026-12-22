@@ -1,0 +1,23 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <h1>Sales</h1>
+    <p class="muted small">The last {{.Days}} days, {{date .First}} to {{date .Last}}. A sale counts from the moment its payment is confirmed; cancelled and refunded parcels are left out. Item value only, before fees and delivery.</p>
+    <dl class="stats">
+      <div><dt>Item value</dt><dd>{{money .Total}}</dd></div>
+      <div><dt>Parcels</dt><dd>{{.Orders}}</dd></div>
+      <div><dt>Average parcel</dt><dd>{{if .Orders}}{{avgCents .Total .Orders}}{{else}}none yet{{end}}</dd></div>
+    </dl>
+    <h2>By day</h2>
+    {{if .Total}}<svg class="chart" viewBox="0 0 {{.ChartW}} {{.ChartH}}" role="img" aria-label="Item value sold each day for the last {{.Days}} days" preserveAspectRatio="none">
+      {{range .Bars}}<rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"><title>{{.Label}}: {{money .Cents}} in {{.Orders}} parcels</title></rect>{{end}}</svg>
+    <div class="chart-axis small muted"><span>{{date .First}}</span><span>{{date .Last}}</span></div>
+    {{else}}<div class="empty"><strong>No sales in the last {{.Days}} days.</strong><p class="muted">Paid parcels show here by day once buyers check out.</p></div>{{end}}
+    <h2>Best sellers</h2>
+    {{if .Top}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Product</th><th scope="col" class="num">Units</th><th scope="col" class="num">Item value</th></tr></thead><tbody>
+      {{range .Top}}<tr><td><a href="/p/{{.Slug}}">{{.Title}}</a></td><td class="num">{{.Units}}</td><td class="num">{{money .Cents}}</td></tr>{{end}}</tbody></table></div>
+    {{else}}<p class="muted">No product has sold in this period.</p>{{end}}
+  </div>
+</div>
+{{end}}
