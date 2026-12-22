@@ -48,3 +48,12 @@ func (s *Server) paymentsPage(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	s.render(w, r, "payments", http.StatusOK, map[string]any{"Title": "Payments", "User": u, "Rows": paid, "Tab": "payments"})
 }
+
+func (s *Server) notificationsPage(w http.ResponseWriter, r *http.Request, u *store.User) {
+	list, err := s.Store.BuyerNotifications(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, r, "load your notifications", err)
+		return
+	}
+	s.render(w, r, "notifications", http.StatusOK, map[string]any{"Title": "Notifications", "User": u, "List": list, "Tab": "notifications"})
+}

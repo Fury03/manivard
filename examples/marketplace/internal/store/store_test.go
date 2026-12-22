@@ -489,3 +489,38 @@ func TestAuditLogAndUsers(t *testing.T) {
 		}
 	}
 }
+
+// TestBuyerNotifications: order events and a seller's answer both reach the buyer, and another buyer sees neither.
+func TestBuyerNotifications(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if err := f.st.CartAdd(ctx, "c8", f.mugVar.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	o := f.order(t, "c8")
+	if _, err := f.st.DB.Exec(ctx, `insert into order_events (order_id, text) values ($1, 'Payment confirmed.')`, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.st.AskSeller(ctx, f.buyer.ID, f.mug.ID, "Does it come boxed?"); err != nil {
+		t.Fatal(err)
+	}
+	q, _ := f.st.BuyerEnquiries(ctx, f.buyer.ID)
+	if err := f.st.AnswerEnquiry(ctx, f.sellerA.ID, q[0].ID, "Yes."); err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.st.BuyerNotifications(ctx, f.buyer.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]bool{}
+	for _, n := range list {
+		kinds[n.Kind] = true
+	}
+	if !kinds["order"] || !kinds["answer"] {
+		t.Fatalf("want an order and an answer notification: %+v", list)
+	}
+	other, _ := f.st.CreateUser(ctx, "other@example.com", "Other", "x", "buyer")
+	if l, _ := f.st.BuyerNotifications(ctx, other.ID); len(l) != 0 {
+		t.Fatalf("another buyer's notifications leaked: %+v", l)
+	}
+}

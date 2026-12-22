@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Notifications</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{template "acctnav" "notifications"}}
+  {{if .List}}<ul class="thread">{{range .List}}<li><span class="muted small">{{.At.Local.Format "2 Jan 2006 15:04"}}</span><p><a href="{{.Link}}">{{.Text}}</a></p></li>{{end}}</ul>
+  <p class="muted small">The 50 most recent. Order updates, seller answers and dispute messages are listed here as they happen; nothing is sent by email.</p>
+  {{else}}<div class="empty"><strong>Nothing yet.</strong><p class="muted">Updates on your orders, answers to your questions and dispute messages appear here.</p></div>{{end}}
+</div>
+{{end}}

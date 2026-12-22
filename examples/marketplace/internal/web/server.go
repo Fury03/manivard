@@ -110,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", s.logout)
 	mux.HandleFunc("GET /account", s.auth("", s.account))
 	mux.HandleFunc("GET /account/saved", s.auth("", s.savedPage))
+	mux.HandleFunc("GET /account/notifications", s.auth("", s.notificationsPage))
 	mux.HandleFunc("GET /account/enquiries", s.auth("", s.buyerEnquiries))
 	mux.HandleFunc("POST /p/{slug}/ask", s.auth("", s.ask))
 	mux.HandleFunc("GET /account/payments", s.auth("", s.paymentsPage))

@@ -252,7 +252,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .card h3 a { display: inline-block; min-height: 24px; }
 
 /* Account tabs and the save button. */
-.tabs-row { display: flex; gap: var(--s4); margin: calc(-1 * var(--s3)) 0 var(--s4); border-bottom: 1px solid var(--rule); }
+.tabs-row { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: calc(-1 * var(--s3)) 0 var(--s4); border-bottom: 1px solid var(--rule); }
 .tabs-row a { padding: var(--s2) 0; font-size: 14px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs-row a:hover, .tabs-row a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
 form.save { margin-top: var(--s3); }
