@@ -340,9 +340,12 @@ Sellers open a shop, list products with options, stock and photos, and ship thei
 sellers, hides listings and handles orders that need a person. A buyer can open a dispute about one seller's paid parcel;
 the buyer, that seller and the admin write in one thread until the admin records an outcome (`TestDisputeThread`,
 `TestDisputeThreadIsPrivateToItsParties`). A seller's rating is the average of verified-purchase reviews of its products
-and is not shown when there are none (`TestSellerRatingsOnlyFromRealReviews`). Lighthouse on the local build (Dec 17, mobile
+and is not shown when there are none (`TestSellerRatingsOnlyFromRealReviews`). Added Dec 22: buyers can save items, see their
+payments and ask a seller about a product (`TestSavedItems`, `TestEnquiries`); a buyer's notifications are read from their own
+orders, answers and disputes (`TestBuyerNotifications`); sellers get a sales page (`TestSellerAnalytics`); the admin gets an
+account list and an append-only audit log of admin actions (`TestAuditLogAndUsers`). Lighthouse on the local build (Dec 17, mobile
 preset): performance 97 to 100, accessibility 100, best practices 100, SEO 100 on the home, shop, product, sellers
-and seller pages; the dispute pages were not run through Lighthouse.
+and seller pages; the dispute pages and the pages added on Dec 22 were not run through Lighthouse.
 
 The shop's whole Manivard integration is four functions in `examples/marketplace/internal/payments/payments.go`: `CreateIntent`,
 `Subscribe`, `Handler` (the signed-webhook endpoint) and `ReconcileOnce`, 87 non-blank, non-comment lines counted on Dec 17. 
