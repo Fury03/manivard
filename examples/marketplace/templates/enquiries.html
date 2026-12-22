@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="wrap section">
+  <div class="head"><h1>Your questions</h1><span class="muted">{{.User.Name}} · {{.User.Email}}</span></div>
+  {{template "acctnav" "enquiries"}}
+  {{if .List}}<ul class="thread">{{range .List}}<li><b><a href="/p/{{.ProductSlug}}">{{.ProductName}}</a></b> <span class="muted small">to {{.SellerName}}, {{date .CreatedAt}}</span>
+    <p>{{.Question}}</p>
+    {{if .AnsweredAt}}<p class="answer"><b>Answer:</b> {{.Answer}}</p>{{else}}<p class="muted small">Waiting for an answer.</p>{{end}}</li>{{end}}</ul>
+  {{else}}<div class="empty"><strong>No questions yet.</strong><p class="muted">Use Ask the seller on a product page. Answers appear here and on that page.</p><a class="btn primary" href="/shop">Browse the shop</a></div>{{end}}
+</div>
+{{end}}

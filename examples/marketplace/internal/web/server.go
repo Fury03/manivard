@@ -110,6 +110,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", s.logout)
 	mux.HandleFunc("GET /account", s.auth("", s.account))
 	mux.HandleFunc("GET /account/saved", s.auth("", s.savedPage))
+	mux.HandleFunc("GET /account/enquiries", s.auth("", s.buyerEnquiries))
+	mux.HandleFunc("POST /p/{slug}/ask", s.auth("", s.ask))
 	mux.HandleFunc("GET /account/payments", s.auth("", s.paymentsPage))
 	mux.HandleFunc("POST /saved/{slug}", s.auth("", s.toggleSaved))
 	mux.HandleFunc("GET /account/orders/{id}", s.auth("", s.orderDetail))
@@ -136,6 +138,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /seller/orders/{id}", s.auth("seller", s.fulfil))
 	mux.HandleFunc("GET /seller/store", s.auth("seller", s.storeForm))
 	mux.HandleFunc("POST /seller/store", s.auth("seller", s.storeSave))
+	mux.HandleFunc("GET /seller/enquiries", s.auth("seller", s.sellerEnquiries))
+	mux.HandleFunc("POST /seller/enquiries/{id}", s.auth("seller", s.answerEnquiry))
 	mux.HandleFunc("GET /seller/sales", s.auth("seller", s.sellerAnalytics))
 	mux.HandleFunc("GET /seller/finances", s.auth("seller", s.finances))
 	mux.HandleFunc("GET /seller/disputes", s.auth("seller", s.sellerDisputes))
@@ -278,6 +282,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, sta
 	if u != nil && u.Role == "seller" {
 		if sl, err := s.Store.SellerByUser(r.Context(), u.ID); err == nil {
 			data["MySeller"] = sl
+			if strings.HasPrefix(r.URL.Path, "/seller") {
+				data["Unanswered"], _ = s.Store.UnansweredCount(r.Context(), sl.ID)
+			}
 		}
 	}
 	var buf bytes.Buffer

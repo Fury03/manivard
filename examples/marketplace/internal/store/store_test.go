@@ -413,3 +413,44 @@ func TestSellerAnalytics(t *testing.T) {
 		t.Fatalf("another seller's sales leaked: %+v", other)
 	}
 }
+
+// TestEnquiries: a question reaches the right seller, only that seller can answer it, once, and the answer is public.
+func TestEnquiries(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if err := f.st.AskSeller(ctx, f.buyer.ID, f.mug.ID, "   "); !errors.Is(err, store.ErrInvalid) {
+		t.Fatalf("blank question: %v", err)
+	}
+	if err := f.st.AskSeller(ctx, f.buyer.ID, f.mug.ID, "Is the mug dishwasher safe?"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.st.UnansweredCount(ctx, f.sellerA.ID); n != 1 {
+		t.Fatalf("seller A should have 1 waiting, has %d", n)
+	}
+	if n, _ := f.st.UnansweredCount(ctx, f.sellerB.ID); n != 0 {
+		t.Fatalf("seller B should have none, has %d", n)
+	}
+	list, _ := f.st.SellerEnquiries(ctx, f.sellerA.ID)
+	if len(list) != 1 {
+		t.Fatalf("list %v", list)
+	}
+	if err := f.st.AnswerEnquiry(ctx, f.sellerB.ID, list[0].ID, "x"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("another seller answered: %v", err)
+	}
+	if pa, _ := f.st.ProductAnswers(ctx, f.mug.ID); len(pa) != 0 {
+		t.Fatal("an unanswered question is public")
+	}
+	if err := f.st.AnswerEnquiry(ctx, f.sellerA.ID, list[0].ID, "Yes, top rack."); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.st.AnswerEnquiry(ctx, f.sellerA.ID, list[0].ID, "Changed my mind."); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second answer should be refused: %v", err)
+	}
+	pa, _ := f.st.ProductAnswers(ctx, f.mug.ID)
+	if len(pa) != 1 || pa[0].Answer != "Yes, top rack." {
+		t.Fatalf("public answers %+v", pa)
+	}
+	if mine, _ := f.st.BuyerEnquiries(ctx, f.buyer.ID); len(mine) != 1 || mine[0].AnsweredAt == nil {
+		t.Fatalf("buyer's list %+v", mine)
+	}
+}

@@ -128,6 +128,7 @@ func (s *Server) product(w http.ResponseWriter, r *http.Request) {
 	vs, _ := s.Store.Variants(ctx, p.ID)
 	imgs, _ := s.Store.ImageIDs(ctx, p.ID)
 	reviews, _ := s.Store.Reviews(ctx, p.ID)
+	answers, _ := s.Store.ProductAnswers(ctx, p.ID)
 	related, _, _ := s.Store.Search(ctx, store.Filter{Category: p.Category, PageSize: 5})
 	var rel []store.Card
 	for _, x := range related {
@@ -150,7 +151,7 @@ func (s *Server) product(w http.ResponseWriter, r *http.Request) {
 		opts = append(opts, opt{v, v.Price(p)})
 		inStock = inStock || v.Stock > 0
 	}
-	s.render(w, r, "product", http.StatusOK, map[string]any{"Title": p.Title, "P": p, "Card": c, "Saved": saved, "Seller": sl, "Options": opts, "Images": imgs, "Reviews": reviews,
+	s.render(w, r, "product", http.StatusOK, map[string]any{"Title": p.Title, "P": p, "Card": c, "Saved": saved, "Answers": answers, "Seller": sl, "Options": opts, "Images": imgs, "Reviews": reviews,
 		"Related": rel, "CanReview": can, "InStock": inStock, "Draft": p.Status != "published" || sl.Status != "approved",
 		"Free": store.FreeStandardOver, "Specs": splitLines(p.Specs), "SellerRating": sellerRating(ctx, s.Store, sl.ID)})
 }

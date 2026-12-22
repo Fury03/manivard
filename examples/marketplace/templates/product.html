@@ -37,6 +37,15 @@
 </div>
 </div>
 <section class="section"><div class="wrap prose">
+  <div class="head"><h2>Questions</h2></div>
+  {{if .Answers}}{{range .Answers}}<article class="qa"><p><b>{{.BuyerName}} asked:</b> {{.Question}}</p><p class="answer"><b>{{.SellerName}}:</b> {{.Answer}}</p></article>{{end}}
+  {{else}}<p class="muted">No questions answered yet.</p>{{end}}
+  {{if .User}}<form method="post" action="/p/{{.P.Slug}}/ask" class="review"><h3>Ask the seller</h3>
+    <div class="field"><label for="question">Your question</label><textarea id="question" name="question" required maxlength="1000"></textarea></div>
+    <button class="btn" type="submit">Send question</button></form>
+  {{else}}<p class="small muted"><a href="/login?next=/p/{{.P.Slug}}">Sign in</a> to ask the seller a question.</p>{{end}}
+</div></section>
+<section class="section"><div class="wrap prose">
   <div class="head"><h2>Reviews</h2></div>
   {{if .Reviews}}{{range .Reviews}}<article class="review"><div class="stars"><span aria-label="{{.Rating}} out of 5">{{stars (f64 .Rating)}}</span><span class="verified">Verified purchase</span></div><p class="small muted">{{.Name}}, {{date .CreatedAt}}</p>{{if .Body}}<p>{{.Body}}</p>{{end}}</article>{{end}}
   {{else}}<p class="muted">No reviews yet. Only buyers whose order was delivered can review an item.</p>{{end}}

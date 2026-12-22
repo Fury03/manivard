@@ -21,6 +21,9 @@ var schema2 string
 //go:embed schema_3.sql
 var schema3 string
 
+//go:embed schema_4.sql
+var schema4 string
+
 //go:embed schema.sql
 var schema string
 
@@ -30,6 +33,7 @@ var (
 	ErrConflict   = errors.New("store: conflict")
 	ErrOutOfStock = errors.New("store: not enough stock")
 	ErrForbidden  = errors.New("store: not allowed")
+	ErrInvalid    = errors.New("store: invalid input")
 )
 
 // Store is the marketplace's database.
@@ -121,7 +125,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	defer tx.Rollback(ctx)
 	// Migrations apply in order, each once.
-	for i, sql := range []string{schema, schema2, schema3} {
+	for i, sql := range []string{schema, schema2, schema3, schema4} {
 		v := i + 1
 		var have int
 		if err := tx.QueryRow(ctx, `select count(*) from schema_version where version = $1`, v).Scan(&have); err != nil {

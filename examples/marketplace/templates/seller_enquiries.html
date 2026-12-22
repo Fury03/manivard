@@ -1,0 +1,14 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "sellernav" .}}
+  <div>
+    <h1>Enquiries</h1>
+    <p class="muted small">Questions buyers ask about your products, unanswered first. An answer shows on the product page and cannot be edited, so check it before sending.</p>
+    {{if .List}}<ul class="thread">{{range .List}}<li><b><a href="/p/{{.ProductSlug}}">{{.ProductName}}</a></b> <span class="muted small">from {{.BuyerName}}, {{date .CreatedAt}}</span>
+      <p>{{.Question}}</p>
+      {{if .AnsweredAt}}<p class="answer"><b>Your answer:</b> {{.Answer}}</p>
+      {{else}}<form method="post" action="/seller/enquiries/{{.ID}}"><div class="field"><label for="a{{.ID}}">Your answer</label><textarea id="a{{.ID}}" name="answer" required maxlength="2000"></textarea></div><button class="btn primary" type="submit">Send answer</button></form>{{end}}</li>{{end}}</ul>
+    {{else}}<div class="empty"><strong>No enquiries yet.</strong><p class="muted">Questions from buyers appear here.</p></div>{{end}}
+  </div>
+</div>
+{{end}}

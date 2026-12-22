@@ -4,6 +4,7 @@
 <li><a href="/seller"{{if eq .Path "/seller"}} aria-current="page"{{end}}>Dashboard</a></li>
 <li><a href="/seller/orders"{{if hasPrefix .Path "/seller/orders"}} aria-current="page"{{end}}>Orders</a></li>
 <li><a href="/seller/disputes"{{if eq .Path "/seller/disputes"}} aria-current="page"{{end}}>Disputes</a></li>
+<li><a href="/seller/enquiries"{{if eq .Path "/seller/enquiries"}} aria-current="page"{{end}}>Enquiries{{if .Unanswered}} <span class="count" aria-label="{{.Unanswered}} unanswered">{{.Unanswered}}</span>{{end}}</a></li>
 <li><a href="/seller/products"{{if hasPrefix .Path "/seller/products"}} aria-current="page"{{end}}>Products</a></li>
 <li><a href="/seller/sales"{{if eq .Path "/seller/sales"}} aria-current="page"{{end}}>Sales</a></li>
 <li><a href="/seller/finances"{{if eq .Path "/seller/finances"}} aria-current="page"{{end}}>Finances</a></li>

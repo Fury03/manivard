@@ -263,3 +263,14 @@ form.save .btn { font-size: 14px; }
 .chart rect { fill: var(--accent); }
 .chart rect:hover { fill: var(--ink); }
 .chart-axis { display: flex; justify-content: space-between; margin-bottom: var(--s5); }
+
+/* Questions and answers. */
+.qa { padding: var(--s3) 0; border-top: 1px solid var(--rule); }
+.qa p { margin: 0 0 var(--s1); }
+.answer { color: var(--ink); padding-left: var(--s3); border-left: 2px solid var(--rule); }
+.side .count { font-size: 12px; padding: 0 6px; border-radius: 9px; background: var(--ink); color: var(--paper); }
+.thread { list-style: none; margin: var(--s4) 0 0; padding: 0; max-width: 70ch; }
+.thread > li { padding: var(--s4) 0; border-top: 1px solid var(--rule); }
+.thread > li:first-child { border-top: 0; padding-top: 0; }
+.thread p { margin: var(--s1) 0 var(--s2); }
+.thread textarea { width: 100%; min-height: 80px; }
