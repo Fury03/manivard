@@ -31,14 +31,18 @@ export function depositTable(list, { showFor = false, sort = null, onSort = null
   return h("div", { class: "table-wrap stack" }, table);
 }
 
+// openId is the deposit shown in the side panel, if any; rows keep the list's filters in their link.
+let openId = null;
+
 function depositRow(d, showFor) {
   const reason = d.reasons && d.reasons.length ? d.reasons[0] : "";
-  return h("tr", { "data-href": `/ops/deposits/${d.id}`, "data-id": d.id },
+  const rowLink = `/ops/deposits/${d.id}${location.pathname === "/ops" || openId ? location.search : ""}`;
+  return h("tr", { "data-href": rowLink, "data-id": d.id, class: String(d.id) === String(openId) ? "open" : null, "aria-selected": String(d.id) === String(openId) ? "true" : null },
     h("td", { class: "nowrap muted", "data-label": "" }, when(d.closed_at)),
     showFor ? h("td", { "data-label": "For" }, forCell(d)) : null,
     h("td", { "data-label": "Asset" }, assetCell(d.asset)),
     h("td", { class: "num" }, d.display),
-    h("td", { "data-label": "State" }, h("a", { href: `/ops/deposits/${d.id}`, class: "row-link" }, status(depositStates, d.state))),
+    h("td", { "data-label": "State" }, h("a", { href: rowLink, class: "row-link" }, status(depositStates, d.state))),
     h("td", { class: "why", "data-label": "" }, reason ? h("span", {}, richText(reason)) : null),
     h("td", { "data-label": "Tx" }, txLink(d)));
 }
@@ -68,8 +72,9 @@ function inFilter(d, f) {
   return d.state === f;
 }
 
-export async function depositsList(c) {
+export async function depositsList(c, panelId = null) {
   const gen = c.gen;
+  openId = panelId;
   c.setNav("deposits");
   c.setTitle("Deposits");
   const f = new URLSearchParams(location.search).get("state") || "";
@@ -142,7 +147,18 @@ export async function depositsList(c) {
     }
   }
   render();
-  mount(body, figures, h("div", { class: "searchbar" }, search, matchCount), filterBar, list, announce);
+  const panel = h("aside", { class: "panel", tabindex: "-1", "aria-label": "Deposit detail" });
+  mount(body, figures, h("div", { class: "searchbar" }, search, matchCount), filterBar,
+    panelId ? h("div", { class: "split" }, list, panel) : list, announce);
+  if (panelId) {
+    const close = () => go("/ops" + location.search);
+    depositDetail({ ...c, main: panel, panel: true, close }, panelId);
+    panel.focus({ preventScroll: true });
+    const onEsc = (e) => { if (e.key === "Escape" && !e.target.closest("input, textarea, select")) close(); };
+    document.addEventListener("keydown", onEsc);
+    const prev = state.cleanup;
+    state.cleanup = () => { document.removeEventListener("keydown", onEsc); if (prev) prev(); };
+  }
 
   const refresh = debounce(async () => {
     try { all = await load(); if (gen === state.gen) render(); } catch { /* the next event or reconnect reloads */ }
@@ -250,7 +266,7 @@ export async function depositDetail(c, id) {
   c.setNav("deposits");
   c.setTitle(`Deposit ${id}`);
   const body = h("div");
-  mount(c.main, crumb("Deposits", "/ops"), body);
+  mount(c.main, c.panel ? null : crumb("Deposits", "/ops"), body);
 
   const load = () => api(`/v1/deposits/${id}`);
   const stop = loading(body, "Loading the deposit…");
@@ -278,7 +294,10 @@ export async function depositDetail(c, id) {
     mount(body,
       h("header", { class: "page-head" },
         h("h1", {}, `${d.display} ${d.asset.code}`),
-        status(depositStates, d.state), liveLabel()),
+        status(depositStates, d.state), liveLabel(),
+        c.panel ? h("span", { class: "panel-tools" },
+          h("a", { href: `/ops/deposits/${d.id}#page`, onclick: (e) => { e.preventDefault(); go(`/ops/deposits/${d.id}#page`); } }, "Open as page"),
+          h("button", { type: "button", class: "icon-btn", "aria-label": "Close panel (Esc)", onclick: c.close }, "×")) : null),
       h("section", { class: "section", "aria-labelledby": "tx-h" },
         h("h2", { id: "tx-h" }, "Transfer"),
         facts([

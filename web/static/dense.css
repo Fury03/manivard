@@ -32,3 +32,23 @@
   input[type=search]:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
   .searchbar { margin-bottom: var(--space-2); }
 }
+
+/* Side panel: from 1100 px a deposit opens beside the list instead of replacing it. */
+@media (min-width: 1100px) {
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-4); align-items: start; }
+  .panel { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: var(--space-4); }
+  .panel:focus { outline: none; }
+  .panel:focus-visible { outline: 2px solid var(--accent); }
+  .panel .page-head { margin-bottom: var(--space-3); align-items: center; }
+  .panel h1 { font-size: 22px; line-height: 28px; }
+  .panel .panel-tools { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-3); font-size: 13px; }
+  .panel .icon-btn { width: 28px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius-control); background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+  .panel .icon-btn:hover { color: var(--ink); border-color: var(--muted); }
+  .panel .section { padding: var(--space-3) 0; }
+  .panel .table-wrap { overflow-x: auto; }
+  tr.open td { background: var(--accent-soft); }
+  tr.open td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  /* With the panel open the list drops the columns the panel repeats. */
+  .split td.why, .split th:nth-child(6), .split td:nth-child(7), .split th:nth-child(7) { display: none; }
+}

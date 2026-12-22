@@ -66,6 +66,8 @@ function setTitle(t) {
 
 const ctx = () => ({ main, gen: state.gen, setNav, setTitle });
 
+const wide = window.matchMedia("(min-width: 1100px)");
+
 function route() {
   if (state.cleanup) { state.cleanup(); state.cleanup = null; }
   state.gen++;
@@ -73,7 +75,10 @@ function route() {
   const path = location.pathname.replace(/\/+$/, "") || "/";
   let m;
   if (path === "/ops") return depositsList(c);
-  if ((m = path.match(/^\/ops\/deposits\/(\d+)$/))) return depositDetail(c, m[1]);
+  if ((m = path.match(/^\/ops\/deposits\/(\d+)$/))) {
+    // Wide screens keep the list and open the deposit beside it; narrow ones get the page.
+    return wide.matches && !location.hash.includes("page") ? depositsList(c, m[1]) : depositDetail(c, m[1]);
+  }
   if (path === "/ops/intents") return intentsList(c);
   if ((m = path.match(/^\/ops\/intents\/([^/]+)$/))) return intentDetail(c, decodeURIComponent(m[1]));
   if (path === "/ops/webhooks") return webhooksPage(c);
