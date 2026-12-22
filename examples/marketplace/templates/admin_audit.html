@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "adminnav" .}}
+  <div><h1>Audit log</h1>
+  <p class="muted small">Every admin action, newest first, last 200. Entries are never edited or removed.</p>
+  {{if .Log}}<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Detail</th></tr></thead><tbody>
+  {{range .Log}}<tr><td class="nowrap">{{.At.Local.Format "2 Jan 2006 15:04"}}</td><td>{{.ActorName}}</td><td>{{.Action}}</td><td>{{.TargetType}} <code class="mono small">{{.TargetID}}</code></td><td class="muted">{{.Detail}}</td></tr>{{end}}</tbody></table></div>
+  {{else}}<div class="empty"><strong>No admin actions yet.</strong><p class="muted">Approving a seller, hiding a listing, recording a refund or resolving a dispute shows up here.</p></div>{{end}}</div>
+</div>
+{{end}}

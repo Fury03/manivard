@@ -148,6 +148,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin", s.auth("admin", s.adminHome))
 	mux.HandleFunc("GET /admin/sellers", s.auth("admin", s.adminSellers))
 	mux.HandleFunc("POST /admin/sellers/{id}", s.auth("admin", s.adminSellerSet))
+	mux.HandleFunc("GET /admin/users", s.auth("admin", s.adminUsers))
+	mux.HandleFunc("GET /admin/audit", s.auth("admin", s.adminAudit))
 	mux.HandleFunc("GET /admin/products", s.auth("admin", s.adminProducts))
 	mux.HandleFunc("POST /admin/products/{id}", s.auth("admin", s.adminProductSet))
 	mux.HandleFunc("GET /admin/orders", s.auth("admin", s.adminOrders))

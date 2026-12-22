@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="wrap dash">
+  {{template "adminnav" .}}
+  <div><h1>Accounts</h1>
+  <p class="muted small">The newest 200 accounts. Roles are set when an account is created or a shop is opened; to remove a seller from the shop, suspend them under Sellers.</p>
+  <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Shop</th><th scope="col" class="num">Orders</th><th scope="col">Joined</th></tr></thead><tbody>
+  {{range .Users}}<tr><td>{{.Name}}</td><td>{{.Email}}</td><td>{{.Role}}</td><td>{{if .ShopName}}{{.ShopName}}{{else}}<span class="muted">none</span>{{end}}</td><td class="num">{{.Orders}}</td><td>{{date .CreatedAt}}</td></tr>{{end}}</tbody></table></div></div>
+</div>
+{{end}}

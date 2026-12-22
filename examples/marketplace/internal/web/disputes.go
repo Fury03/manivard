@@ -108,6 +108,7 @@ func (s *Server) disputeResolve(w http.ResponseWriter, r *http.Request, u *store
 	case err != nil:
 		s.fail(w, r, "resolve the dispute", err)
 	default:
+		s.audit(r, u, "resolve dispute", "dispute", strconv.FormatInt(id, 10), outcome)
 		back(w, r, path, "msg", "Dispute resolved.")
 	}
 }

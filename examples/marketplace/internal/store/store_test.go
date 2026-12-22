@@ -454,3 +454,38 @@ func TestEnquiries(t *testing.T) {
 		t.Fatalf("buyer's list %+v", mine)
 	}
 }
+
+// TestAuditLogAndUsers: entries come back newest first with the actor's name, and the user list counts orders.
+func TestAuditLogAndUsers(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin, err := f.st.CreateUser(ctx, "admin@example.com", "Ada Admin", "x", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []string{"approve", "suspend"} {
+		if err := f.st.Audit(ctx, admin.ID, a, "seller", "clay-house", "Clay House"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log, err := f.st.AuditLog(ctx, 10)
+	if err != nil || len(log) != 2 || log[0].Action != "suspend" || log[0].ActorName != "Ada Admin" {
+		t.Fatalf("log %+v %v", log, err)
+	}
+	if err := f.st.CartAdd(ctx, "c9", f.mugVar.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	f.order(t, "c9")
+	users, err := f.st.AdminUsers(ctx, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range users {
+		if u.ID == f.buyer.ID && u.Orders != 1 {
+			t.Errorf("buyer has %d orders, want 1", u.Orders)
+		}
+		if u.ID == f.sellerA.UserID && u.ShopName != "clay-house" {
+			t.Errorf("seller's shop %q", u.ShopName)
+		}
+	}
+}

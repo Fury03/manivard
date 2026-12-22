@@ -62,6 +62,7 @@ func (s *Server) adminSellerSet(w http.ResponseWriter, r *http.Request, u *store
 		s.fail(w, r, "update the seller", err)
 		return
 	}
+	s.audit(r, u, r.FormValue("do"), "seller", sl.Slug, sl.Name)
 	back(w, r, "/admin/sellers", "msg", sl.Name+" updated.")
 }
 
@@ -94,6 +95,7 @@ func (s *Server) adminProductSet(w http.ResponseWriter, r *http.Request, u *stor
 	if to == "draft" {
 		msg = p.Title + " was restored as a draft; its seller can publish it again."
 	}
+	s.audit(r, u, map[string]string{"hidden": "hide", "draft": "restore"}[to], "product", p.Slug, p.Title)
 	back(w, r, "/admin/products", "msg", msg)
 }
 
@@ -130,12 +132,14 @@ func (s *Server) adminOrderSet(w http.ResponseWriter, r *http.Request, u *store.
 			back(w, r, "/admin/orders", "err", "That part is not waiting for a refund.")
 			return
 		}
+		s.audit(r, u, "record refund", "order", id, ref)
 		back(w, r, "/admin/orders", "msg", "Refund recorded for order "+id+".")
 	case "clear":
 		if err := s.Store.ClearFlag(r.Context(), id); err != nil {
 			s.fail(w, r, "clear the flag", err)
 			return
 		}
+		s.audit(r, u, "clear flag", "order", id, "")
 		back(w, r, "/admin/orders", "msg", "Order "+id+" marked as handled.")
 	default:
 		back(w, r, "/admin/orders", "err", "Choose an action.")
@@ -148,6 +152,7 @@ func (s *Server) adminReportClose(w http.ResponseWriter, r *http.Request, u *sto
 		s.fail(w, r, "close the report", err)
 		return
 	}
+	s.audit(r, u, "close report", "report", strconv.FormatInt(id, 10), "")
 	back(w, r, "/admin", "msg", "Report closed.")
 }
 
@@ -175,4 +180,29 @@ func (s *Server) demoState(w http.ResponseWriter, r *http.Request) {
 		st = "down"
 	}
 	_, _ = w.Write([]byte(`{"endpoint":"` + st + `"}`))
+}
+
+// audit records what an admin just did. A failure to write the log is logged, not shown: the action itself already happened.
+func (s *Server) audit(r *http.Request, u *store.User, action, targetType, targetID, detail string) {
+	if err := s.Store.Audit(r.Context(), u.ID, action, targetType, targetID, detail); err != nil {
+		s.Log.Error("audit log write failed", "action", action, "target", targetType+" "+targetID, "err", err)
+	}
+}
+
+func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request, u *store.User) {
+	log, err := s.Store.AuditLog(r.Context(), 200)
+	if err != nil {
+		s.fail(w, r, "load the audit log", err)
+		return
+	}
+	s.render(w, r, "admin_audit", http.StatusOK, map[string]any{"Title": "Audit log", "Log": log})
+}
+
+func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request, u *store.User) {
+	list, err := s.Store.AdminUsers(r.Context(), 200)
+	if err != nil {
+		s.fail(w, r, "load the accounts", err)
+		return
+	}
+	s.render(w, r, "admin_users", http.StatusOK, map[string]any{"Title": "Accounts", "Users": list})
 }

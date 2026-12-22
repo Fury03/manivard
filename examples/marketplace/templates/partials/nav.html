@@ -16,5 +16,7 @@
 <li><a href="/admin/sellers"{{if eq .Path "/admin/sellers"}} aria-current="page"{{end}}>Sellers</a></li>
 <li><a href="/admin/products"{{if eq .Path "/admin/products"}} aria-current="page"{{end}}>Products</a></li>
 <li><a href="/admin/disputes"{{if hasPrefix .Path "/admin/disputes"}} aria-current="page"{{end}}>Disputes</a></li>
+<li><a href="/admin/users"{{if eq .Path "/admin/users"}} aria-current="page"{{end}}>Accounts</a></li>
+<li><a href="/admin/audit"{{if eq .Path "/admin/audit"}} aria-current="page"{{end}}>Audit log</a></li>
 <li><a href="/admin/orders"{{if eq .Path "/admin/orders"}} aria-current="page"{{end}}>Orders</a></li>
 {{if .Demo}}<li><a href="/demo">Demo controls</a></li>{{end}}</ul></nav></aside>{{end}}
