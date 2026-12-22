@@ -27,7 +27,7 @@
   .section { padding: var(--space-4) 0; }
   .card { padding: var(--space-4); }
   .nav a, .nav button { min-height: 32px; font-size: 13px; }
-  input[type=search], input[type=text], input[type=url], input[type=number], select { font-size: 13px; line-height: 20px; min-height: 32px; padding: 5px var(--space-3); }
+  input[type=search], input[type=text], input[type=url], input[type=number], input[type=password], select { font-size: 13px; line-height: 20px; min-height: 32px; padding: 5px var(--space-3); }
   input[type=search] { border-color: var(--rule); }
   input[type=search]:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
   .searchbar { margin-bottom: var(--space-2); }
@@ -51,4 +51,9 @@
   tr.open td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   /* With the panel open the list drops the columns the panel repeats. */
   .split td.why, .split th:nth-child(6), .split td:nth-child(7), .split th:nth-child(7) { display: none; }
+}
+
+@media (min-width: 900px) {
+  .ic-queue > li { padding: var(--space-1) 0; }
+  .ic-anoms > li { padding: var(--space-2) 0; }
 }
