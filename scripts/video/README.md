@@ -10,6 +10,10 @@ python3 -m venv .venv && .venv/bin/pip install kokoro-onnx soundfile
 .venv/bin/python scripts/video/voiceover.py out ./tts-models   # needs ffmpeg
 ```
 
+`fit.py` is the same narration with the waiting cut out: after each caption it keeps only as much of the recording as the
+narration for that step needs (at least 2.5 s), so the video's length follows the speech. On Dec 23 it cut the three takes
+from 3 min 55 s to 2 min 9 s (`python3 scripts/video/fit.py out trimmed ./tts-models`).
+
 The on-chain steps use the Stellar CLI and the same keys as `scripts/demo-*.sh` (`mv-sender`, `mv-admin`,
 `mv-trap-issuer`), from the `stellar keys` store. The recorder places real orders on whatever pair it points at, so
 each run adds orders and deposits there.
