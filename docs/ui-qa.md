@@ -113,6 +113,19 @@ Findings from this run:
 Not covered: the Payments page was only seen empty on the local build; the hosted pages were not run through Lighthouse
 over a real network; no real phone.
 
+### 7. Console errors and horizontal scroll across every reachable page (Chromium, Dec 23)
+
+A script (Playwright, not committed) loaded every page it could reach by following same-origin links, up to 45 per
+session: the console from `/`, and the shop anonymously and signed in as a buyer, a seller and the admin. Each session ran
+at 320 x 700 (touch) and 1440 x 900, in light and in dark, on the local builds. It recorded every `console.error` and
+`console.warning`, every uncaught page error, every response with status 400 or higher (except the favicon) and any page
+wider than the viewport.
+
+Result: 900 page loads, 0 console errors or warnings, 0 page errors, 0 failed responses, 0 pages with horizontal scroll.
+
+Not covered: pages only reachable by submitting a form (checkout, disputes, a seller's product editor) were not visited
+by this script; actions that change data were not clicked; the hosted builds were not crawled.
+
 ### Not checked
 
 - A real phone (only Chromium's touch emulation), and Safari or Firefox.

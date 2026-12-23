@@ -279,8 +279,9 @@ Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behi
 **Done when**
 - [ ] Fresh clone + `cp .env.example .env` + `docker compose up` works, timed and noted in the README
 - [ ] Hosted URL works from a phone on mobile data
-- [ ] CI green, no skipped tests, gitleaks clean on the full history
-- [ ] Every number in the README has a link or comes from a test a judge can run
+- [x] CI green, no skipped tests (a CI step fails on any skip except the two live-service tests), gitleaks clean on the full history (CI scans it)
+- [x] Every number in the README has a link or comes from a test a judge can run (recounted Dec 23: the 87-line and 40-line
+      figures re-measured and still hold; timings name the run they come from)
 - [x] No hidden text or instructions aimed at AI reviewers anywhere in the repo
 
 ## M10: Sleek UI and a flawless judge first run (Dec 26 to Dec 27, protected)
@@ -305,7 +306,8 @@ the marketplace example.
       verified
 - [x] Lighthouse on the production build: Performance, Accessibility and Best Practices each 95 or higher (local builds, Dec 23:
       shop pages 99 to 100; console mobile preset 96 to 97 on performance, `docs/ui-qa.md` section 6; hosted not run)
-- [ ] No console errors or warnings on any screen; no horizontal scroll from 320 px up
+- [x] No console errors or warnings on any screen; no horizontal scroll from 320 px up (900 page loads, `docs/ui-qa.md` section 7;
+      pages behind form submissions were not crawled)
 - [ ] Every action responds within 100 ms (optimistic state or a visible pending state); live deposit updates land
       within 2 s of the ledger closing
 - [ ] Two people who have never seen Manivard run the three demo cases from the README alone, each in under 10

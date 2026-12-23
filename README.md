@@ -140,6 +140,7 @@ store), and `scripts/seed-demo.sh` reuses them.
 | `Cannot connect to the Docker daemon` | Start Docker Desktop (or `sudo systemctl start docker`) and run `scripts/seed-demo.sh` again |
 | `port is already allocated` | Something else uses 8080, 8081 or 8090; stop it, or run `docker compose down` if it is an earlier run |
 | Friendbot or `stellar keys ... --fund` fails | The testnet faucet is busy; wait a minute and run the same command again, it continues where it stopped |
+| A container stopped | Every service has `restart: unless-stopped`; killing Postgres and Manivard outright (SIGKILL) on Dec 23 brought both back healthy in seconds. A container you stop yourself with `docker stop` or `docker kill` stays stopped: `docker compose up -d` |
 | `Manivard is not answering` | `docker compose ps` and `docker compose logs manivardd` show why; the usual cause is a wrong or missing `MANIVARD_CONTRACT` in `.env` |
 | A case says it did not reach "paid" | Testnet was slow; run `scripts/demo-all.sh` again (each run uses new orders) |
 | You want to use a contract you deployed yourself | Put `MANIVARD_CONTRACT=C...` in `.env` and run `docker compose up --build`; the demo scripts find the admin key by asking the contract |
