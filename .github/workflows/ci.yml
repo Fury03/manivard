@@ -46,6 +46,13 @@ jobs:
           for t in TestMultiSellerOrder TestPaymentEvents TestCheckoutCreatesAnUnpaidOrderOnlyItsBuyerSees TestRolesAreEnforced; do
             grep -q -- "--- PASS: $t" test.log || { echo "$t did not pass"; exit 1; }
           done
+      - name: No unexpected skipped tests
+        shell: bash
+        run: |
+          # Two tests talk to live services and are skipped unless their URL is set (Horizon testnet, a running assay serve).
+          # Any other skip means a test silently did not run.
+          grep -E -- '--- SKIP' test.log | grep -v -E 'TestLiveTestnet|TestLiveMeta' && { echo "unexpected skipped tests above"; exit 1; } || true
+          echo "skipped: $(grep -c -E -- '--- SKIP' test.log) (the two live-service tests)"
       - name: Coverage
         shell: bash
         run: |
