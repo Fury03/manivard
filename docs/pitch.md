@@ -46,6 +46,20 @@ one wrong sentence (see [docs/intelligence.md](intelligence.md)).
 The scene hashes above are from the recordings made on Dec 17 with `scripts/video/record.js` (orders KK-3DGPW, KK-J6A9Q, KK-BM7NU):
 the hosted demo shows those orders. `scripts/video/voiceover.py` adds a synthetic narration; say so where the video is posted.
 
+### Newer runs for the same scenes (Dec 22 to 23)
+
+Use these if the video is re-recorded on the current console and shop. Each row is a run of the matching script; the
+transaction opens on the explorer and the order and deposit numbers are in the README ("The hosted shop" and "How to run").
+
+| Scene | Where it ran | Order | Transactions |
+|---|---|---|---|
+| Case 1 | hosted pair, after the database move (Dec 23) | KK-LXJXS | payment [`101977ba…`](https://stellar.expert/explorer/testnet/tx/101977ba9eb12885af03549f098efa4635c1c00230791bd1015ccc6d8fede23b) |
+| Case 2 | hosted pair (Dec 23) | KK-W88EA | `TRAP` payment [`9eac2d80…`](https://stellar.expert/explorer/testnet/tx/9eac2d805c76cf639b090aede1553432a8de733d3fe6a83a0d4345ab5b47869c), refund [`76583723…`](https://stellar.expert/explorer/testnet/tx/76583723a59bf63c0579e5c3c1f7940139112c22ae5301836a823547199e153f) |
+| Case 3 | hosted pair (Dec 23) | KK-CU2RA | payment [`b79bf4a9…`](https://stellar.expert/explorer/testnet/tx/b79bf4a947918a367fb886d0234aa44a113e2d6d60f539f9d1ca50700f0d7693) |
+| "How to run" scene | docker compose, new contract [`CCIIHEKP…4OQVAN`](https://stellar.expert/explorer/testnet/contract/CCIIHEKPO53TOV2JIOXGMZG46NRGINGQGREA6TBUYQBK72H4R44OQVAN), `scripts/demo-all.sh` | KK-EAWLC, `TRAP` payment, KK-CERV2 | payments [`6c9c0fce…`](https://stellar.expert/explorer/testnet/tx/6c9c0fce29b58337ab7f159ebb4a165fb1b131e3c20a1152a2cecb32c4b9dcb1), [`46cd28ba…`](https://stellar.expert/explorer/testnet/tx/46cd28bae1ac2bd145b6f27ccb9034db4dc72436867d102ea12bee96cde16a8f) (refund [`911dec13…`](https://stellar.expert/explorer/testnet/tx/911dec1381f9eda0f3bd3ade3c4a9f902940331c966a413bac2530cb70238267)), [`cb9ee829…`](https://stellar.expert/explorer/testnet/tx/cb9ee829fb4b19d18d9f8252d20c375556100de204d2782be18203481239b6f3) |
+
+In the 2:15 scene, `scripts/demo-all.sh` is the one command that runs all three cases after `scripts/seed-demo.sh`.
+
 ## What not to claim
 
 - Not audited. Plumbline is a linter, not an audit; the contract's own limits are in [security.md](security.md).
