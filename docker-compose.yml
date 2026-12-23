@@ -42,6 +42,7 @@ services:
       MANIVARD_WEBHOOK_ALLOW_PRIVATE: "1"
       MANIVARD_WEBHOOK_MAX_ATTEMPTS: "3"
       MANIVARD_WEBHOOK_BACKOFF: 2s
+      MANIVARD_REDRIVE_AFTER: 5s
       # Leave empty to follow the chain from the latest ledger; the contract may hold older funds.
       MANIVARD_CHAIN_CHECK: "off"
     ports: ["8080:8080"]

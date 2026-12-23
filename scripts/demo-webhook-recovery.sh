@@ -5,7 +5,7 @@
 # the order turns paid and the task closes.
 #
 # Start manivardd with fast retries so this takes about a minute, not hours:
-#   MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s
+#   MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s MANIVARD_REDRIVE_AFTER=5s
 . "$(dirname "$0")/demo-lib.sh"
 check_stack
 trap 'curl -fsS -X POST -d state=up "$SHOP_URL/demo/endpoint" >/dev/null 2>&1 || true' EXIT

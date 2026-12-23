@@ -26,6 +26,10 @@
 //	MANIVARD_WEBHOOK_BACKOFF     wait after the first failed attempt, a Go duration such as 2s;
 //	                             it doubles each time, at most 1h (default 10s). The demo
 //	                             scripts shorten both so a failure shows in seconds.
+//	MANIVARD_REDRIVE_AFTER       least time between two re-drives of one failed delivery by the
+//	                             reconciler, a Go duration (default 10m). The demo scripts set 5s:
+//	                             otherwise a pass that re-drives while the shop's endpoint is still
+//	                             down blocks the re-drive that would work once it is back.
 //	MANIVARD_DEMO_ASSETS         testnet only: CODE=SECRET,... issuer secret seeds of assets
 //	                             the page can send to an account on request (5 units each),
 //	                             so a visitor can watch Umbra refuse them; unset turns it off.
@@ -95,6 +99,8 @@ type config struct {
 	// WebhookMaxAttempts and WebhookBackoff tune delivery retries; zero keeps the defaults.
 	WebhookMaxAttempts int
 	WebhookBackoff     time.Duration
+	// RedriveAfter tunes the reconciler's re-drive spacing; zero keeps the default.
+	RedriveAfter time.Duration
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -131,6 +137,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 			return c, fmt.Errorf("MANIVARD_WEBHOOK_BACKOFF is %q: a positive duration such as 2s", v)
 		}
 		c.WebhookBackoff = d
+	}
+	if v := getenv("MANIVARD_REDRIVE_AFTER"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return c, fmt.Errorf("MANIVARD_REDRIVE_AFTER is %q: a positive duration such as 5s", v)
+		}
+		c.RedriveAfter = d
 	}
 	if c.HTTPAddr == "off" {
 		c.HTTPAddr = ""
@@ -278,7 +291,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		}
 	}
 	machine.OnChange = func(lifecycle.Deposit) { nudge() }
-	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log}
+	reconciler := &reconciliation.Reconciler{Store: store, Machine: machine, Log: log, RedriveAfter: cfg.RedriveAfter}
 	if cfg.ChainCheck {
 		reconciler.Chain = &chainread.Reader{RPC: client, Passphrase: cfg.Passphrase, Contract: cfg.Contract}
 	}

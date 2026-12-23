@@ -12,6 +12,7 @@ primary_region = "iad"
   # Quick retries so the webhook failure case can be watched in a minute (the default is 8 attempts from 10 s).
   MANIVARD_WEBHOOK_MAX_ATTEMPTS = "3"
   MANIVARD_WEBHOOK_BACKOFF = "2s"
+  MANIVARD_REDRIVE_AFTER = "5s"
 
 [http_service]
   internal_port = 8080

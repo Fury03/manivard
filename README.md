@@ -317,7 +317,7 @@ backfill), `MANIVARD_POLICY` (the Umbra policy as `id/vN`, one of the frozen fil
 scripts send `$MANIVARD_OPERATOR_TOKEN`; the hosted instance has one set, so recording a refund or a sweep there needs it),
 `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` (let webhooks reach loopback and private addresses, for local development),
 `MANIVARD_WEBHOOK_MAX_ATTEMPTS` (delivery attempts before giving up, default 8) and `MANIVARD_WEBHOOK_BACKOFF` (first retry
-delay as a Go duration, doubling to at most 1h, default 10s).
+delay as a Go duration, doubling to at most 1h, default 10s). `MANIVARD_REDRIVE_AFTER` is the least time between two re-drives of one failed delivery by the reconciler (default 10m); the demo stacks set 5s, because a pass that re-drives while the shop's endpoint is still down otherwise blocks the re-drive that would work once it is back.
 
 How it works: it reads SAC `transfer` and `mint` events whose destination is the deposit contract, takes the user
 id from the event's `to_muxed_id`, and accepts an event only from the SAC that the event's asset name derives to, so
@@ -457,7 +457,7 @@ dollars and are paid in XLM at a fixed, labelled demo rate (`SHOP_XLM_PER_USD`),
 MANIVARD_ADMIN=mv-admin scripts/deploy-testnet.sh        # prints the contract id; allow-lists XLM and Circle USDC
 scripts/trap-asset.sh                                    # optional: case 2 runs it for you when the TRAP key is missing
 # 2. the daemon, with quick webhook retries so case 3 takes a minute
-MANIVARD_CONTRACT=C... DATABASE_URL=postgres://... MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s \
+MANIVARD_CONTRACT=C... DATABASE_URL=postgres://... MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s MANIVARD_REDRIVE_AFTER=5s \
   MANIVARD_WEBHOOK_ALLOW_PRIVATE=1 go run ./cmd/manivardd
 # 3. the shop (a second terminal; needs its own Postgres database), then a case (a third)
 DATABASE_URL=postgres://.../shop MANIVARD_URL=http://127.0.0.1:8080 SHOP_ASSET=native SHOP_SEED=1 SHOP_DEMO=1 \
@@ -531,7 +531,7 @@ Three screen recordings of the cases were made on the hosted pair on Dec 17 with
 | 3. Webhook down, then recovered | KK-1003, 2 XLM, `paid` after recovery | payment [`eb3ad645…`](https://stellar.expert/explorer/testnet/tx/eb3ad6451c3c82549f7a6fa9bf71d35ca2bf8fd239e23215e864d74099e4bded) |
 | Sweep | 4 XLM to the treasury, recorded | [`c5946f74…`](https://stellar.expert/explorer/testnet/tx/c5946f74a220593d06384f86786cf267a9329f5e941474cc0ec6d57b81a11fbd) |
 
-The hosted Manivard runs with `MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute.
+The hosted Manivard runs with `MANIVARD_WEBHOOK_MAX_ATTEMPTS=3`, `MANIVARD_WEBHOOK_BACKOFF=2s` and `MANIVARD_REDRIVE_AFTER=5s` so case 3 takes a minute.
 
 After the on-chain confirmation was added, the hosted pair ran case 1 (order KK-DKFTE, payment [`40d91c95…`](https://stellar.expert/explorer/testnet/tx/40d91c954ad71499cbda197bc9937f1fe3602468ed6ff700043c02c90cfb1d77)), case 2 (KK-Z6JQX, payment [`7c1f0134…`](https://stellar.expert/explorer/testnet/tx/7c1f013493564f59bc4fcac7e3e97124aaa44d2e87aa45d3ade3c0158f87c485), refund [`8e69cb82…`](https://stellar.expert/explorer/testnet/tx/8e69cb82d2b22c3ad95d5c155c25495976e8ed3c5f3b4befebeae77f84ca0fbf)) and a sweep ([`2db1e707…`](https://stellar.expert/explorer/testnet/tx/2db1e707a1baf3556f5991ef340afd6f2f29d74c4471521ae5e371218ddae229)); each refund and sweep was recorded only after Manivard read its event from the chain.
 

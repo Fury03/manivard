@@ -278,7 +278,7 @@ Optional layer, read-only. Cut in the order given in `plan.md` section 7 if behi
 
 **Done when**
 - [ ] Fresh clone + `cp .env.example .env` + `docker compose up` works, timed and noted in the README
-- [ ] Hosted URL works from a phone on mobile data
+- [x] Hosted URL works from a phone on mobile data (tested by the owner on a phone, Dec 23)
 - [x] CI green, no skipped tests (a CI step fails on any skip except the two live-service tests), gitleaks clean on the full history (CI scans it)
 - [x] Every number in the README has a link or comes from a test a judge can run (recounted Dec 23: the 87-line and 40-line
       figures re-measured and still hold; timings name the run they come from)

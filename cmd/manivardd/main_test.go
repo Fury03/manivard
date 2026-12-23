@@ -75,3 +75,30 @@ func TestLoadConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestRedriveAfterConfig(t *testing.T) {
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			switch k {
+			case "DATABASE_URL":
+				return "postgres://x"
+			case "MANIVARD_CONTRACT":
+				return "CCE6LZMXMMNH3KEAWDDDGFVFH6W54C3PV4C3RKU7NIP4QEB2VQ2CO77K"
+			case "MANIVARD_REDRIVE_AFTER":
+				return v
+			}
+			return ""
+		}
+	}
+	if c, err := loadConfig(env("")); err != nil || c.RedriveAfter != 0 {
+		t.Errorf("unset keeps the reconciler's default: %v %v", c.RedriveAfter, err)
+	}
+	if c, err := loadConfig(env("5s")); err != nil || c.RedriveAfter.Seconds() != 5 {
+		t.Errorf("5s: %v %v", c.RedriveAfter, err)
+	}
+	for _, bad := range []string{"soon", "0s", "-1s"} {
+		if _, err := loadConfig(env(bad)); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
