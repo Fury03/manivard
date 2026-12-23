@@ -38,7 +38,7 @@ Keep the console's dark or light theme on one setting for the whole take.
 | 0:20 to 1:00 | **Case 1.** The shop's checkout, then the pay page, then a send from a wallet, then the order flipping to paid | "A shop order gets its own address. I pay it. Manivard reads the transfer, Umbra checks the asset, the journal credits it once, and a signed webhook tells the shop." | case 1 payment [`24f1b4e7…`](https://stellar.expert/explorer/testnet/tx/24f1b4e7da5f7d3db3b0139683c582ff34d104c4937c665f60fc8d9c3adab1d7) |
 | 1:00 to 1:45 | **Case 2.** A `TRAP` payment appears as quarantined, the decision record opens with its reasons, the operator refunds | "This asset's issuer can claw it back. Umbra quarantines it and stores why, with the policy version and the evidence. The operator refunds on chain and records it; Manivard checks the transaction against the contract's own events before it believes it." | payment [`4661540b…`](https://stellar.expert/explorer/testnet/tx/4661540bc9ef9b6ce8b358730390b69ce5d4b6b0d02fbe14663aefd3a82d2e5c), refund [`9b186af1…`](https://stellar.expert/explorer/testnet/tx/9b186af155e1260120f45d5a1f19c5b20a16e732e8ca6d4d8d7c62caf7671e4a) |
 | 1:45 to 2:15 | **Case 3.** The shop's demo controls switch its webhook endpoint off, a payment arrives, the console shows the credit and a failed delivery with a task, then the endpoint comes back | "The shop is down. The credit stands, because webhooks never reverse a credit. Retries run, a task is opened, and when the shop is back the order is paid." | case 3 payment [`286bf478…`](https://stellar.expert/explorer/testnet/tx/286bf4781c973223039656c242f26778a01958b856bb6b4711e45eef572b444a) |
-| 2:15 to 2:30 | The README's "How to run" and `scripts/seed-demo.sh` | "To run it yourself: one script deploys your own contract and starts everything with Docker." | the compose run on Dec 17, README "How to run" |
+| 2:15 to 2:30 | The README's "How to run" and `scripts/seed-demo.sh` | "To run it yourself: one script deploys your own contract and starts everything with Docker." | the compose run on Dec 17 and Dec 23, README "How to run" |
 
 Do not add the Intelligence page to the video unless there is time left: it is optional, and its one live run gave
 one wrong sentence (see [docs/intelligence.md](intelligence.md)).
@@ -53,8 +53,8 @@ the hosted demo shows those orders. `scripts/video/voiceover.py` adds a syntheti
   questions (security.md, "The HTTP API is open except for three operator routes").
 - No real money: testnet only, and the shop pays sellers nothing out.
 - Not tested against alternatives or against any provider; nobody's numbers are compared here.
-- The compose file as committed has been run once, with the sandbox workarounds listed in the README, not yet on a
-  clean second machine.
+- The compose file as committed has been run on Dec 17 and Dec 23 with the sandbox workarounds listed in the README (the
+  Dec 23 run passed all three cases from a key store with no earlier keys), not yet on a clean second machine.
 - The wallet send in case 1 has not been recorded on the hosted pair from a real browser wallet yet; add its
   transaction hash to the README before filming.
 

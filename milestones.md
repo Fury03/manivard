@@ -303,7 +303,8 @@ the marketplace example.
 **Done when**
 - [ ] The skill's QA checklist is run on every screen and the results are in `docs/ui-qa.md`, with what was not
       verified
-- [ ] Lighthouse on the production build: Performance, Accessibility and Best Practices each 95 or higher
+- [x] Lighthouse on the production build: Performance, Accessibility and Best Practices each 95 or higher (local builds, Dec 23:
+      shop pages 99 to 100; console mobile preset 96 to 97 on performance, `docs/ui-qa.md` section 6; hosted not run)
 - [ ] No console errors or warnings on any screen; no horizontal scroll from 320 px up
 - [ ] Every action responds within 100 ms (optimistic state or a visible pending state); live deposit updates land
       within 2 s of the ledger closing

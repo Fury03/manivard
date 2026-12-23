@@ -81,6 +81,38 @@ is now 0.000 on every screen.
   and dark, an SVG favicon drawn for Manivard (no download).
 - No web fonts and no photos, so no font or image checks apply. Third-party code is credited in `web/CREDITS.md`.
 
+### 6. Pages added on Dec 22 (Lighthouse 12, light and dark, headless Chromium, Dec 23)
+
+Run against the local builds (the console embedded in `manivardd`, the shop on its own database), signed in as a buyer,
+a seller and the admin, with the theme set to light and then to dark. Each page was run with Lighthouse's mobile preset
+and its desktop preset, 36 runs on the shop and 8 on the console. Script: a Playwright browser driving Lighthouse's
+Node API (not committed).
+
+| Screens | Performance | Accessibility | Best practices | SEO |
+|---|---|---|---|---|
+| Shop, buyer: Saved items, Payments, Notifications, Questions, a product page with its questions | 100 | 100 | 100 | 100 |
+| Shop, seller: Sales, Enquiries | 99 to 100 | 100 | 100 | 100 |
+| Shop, admin: Accounts, Audit log | 100 | 100 | 100 | 100 |
+| Console, mobile preset: Developers, deposit detail | 96 to 97 | 100 | 100 | 100 |
+| Console, desktop preset: Developers, deposit detail (side panel) | 100 | 100 | 100 | 100 |
+
+Findings from this run:
+
+- The console's mobile performance score fell from 100 (Dec 17) to 96 or 97. The cause is the larger first load (more
+  modules and a fourth stylesheet): largest contentful paint is 2.4 to 2.7 s on the mobile preset's throttled network,
+  where it was 1.4 to 1.7 s. Layout shift is 0.000 to 0.017 and blocking time 0 ms. A `modulepreload` hint for every
+  module was tried and made it worse (94 to 95), so it was not kept. The score is above the 95 target; it is not
+  perfect and the home screen `/` and `/ops` measure the same (96).
+- A first pass applied the mobile preset's throttling to the desktop viewport by mistake and scored the console 78;
+  that was a mistake in the test setup, and the figures above use each preset's own throttling.
+- Dark mode: every page above was loaded with the dark theme stored; the document's theme attribute was `dark` and the
+  background resolved to the dark token on the three shop pages checked by script, and two screens (the shop's Sales
+  page and the console's deposit panel) were looked at in screenshots: legible, bars and focus ring visible. Lighthouse's
+  accessibility audit (which includes colour contrast) passed in dark on every page listed.
+
+Not covered: the Payments page was only seen empty on the local build; the hosted pages were not run through Lighthouse
+over a real network; no real phone.
+
 ### Not checked
 
 - A real phone (only Chromium's touch emulation), and Safari or Firefox.

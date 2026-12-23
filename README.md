@@ -50,31 +50,120 @@ Transactions for each case are listed under "The three demo cases" and "The host
 
 ## How to run
 
-You need Docker with compose, the Stellar CLI 30.0.1 with a Rust toolchain (it builds the contract), `curl` and `jq`.
+There are two ways to see it. The first needs nothing installed.
+
+### A. Look at the hosted demo (nothing to install)
+
+Both run on Stellar testnet with no real money.
+
+1. Open the shop, https://kettle-and-kiln.fly.dev, and sign in with `buyer@kettle-and-kiln.example` / `kettle-demo`.
+2. Add any product to the cart and check out. The pay page shows the order's own deposit address (it starts with `W`).
+3. Open the console, https://manivard.fly.dev, to see deposits, Umbra's decisions and the journal. Past orders and
+   their transactions are listed under "The three demo cases" below; every hash opens on the Stellar explorer.
+
+You can place orders on the hosted pair, but the quarantine, refund and webhook-recovery cases need keys that only the
+operator holds, so to run all three cases yourself use option B.
+
+### B. Run everything yourself (a few installs, then three commands)
+
+This starts the whole stack on your machine and runs all three demo cases against your own contract. It works on
+Linux (where it was tested) and should on macOS; on Windows use WSL 2, because the scripts are bash.
+
+**Step 0. Install what it needs once.**
+
+| You need | How to get it |
+|---|---|
+| Docker, running | https://docs.docker.com/get-docker/ , then start Docker Desktop (or the Docker service) |
+| Rust, with the contract's build target | https://rustup.rs , then `rustup target add wasm32v1-none` |
+| Stellar CLI **30.0.1** (exactly) | https://github.com/stellar/stellar-cli/releases/tag/v30.0.1 : download the archive for your system and put the `stellar` file on your `PATH` (`cargo install --locked stellar-cli@30.0.1` also works but compiles for a long time) |
+| `curl` and `jq` | `brew install jq` or `sudo apt install curl jq` |
+
+You also need internet access (testnet is a public network) and free ports 8080, 8081 and 8090.
+
+**Step 1. Get the code and check your machine.**
+
+```bash
+git clone https://github.com/Fury03/manivard.git
+cd manivard
+scripts/doctor.sh
+```
+
+`doctor.sh` changes nothing. It prints `ok` or `FIX` for each requirement, says how to fix each `FIX`, and ends with
+`Ready.` when you can go on.
+
+**Step 2. Start it.**
 
 ```bash
 scripts/seed-demo.sh
 ```
 
-That script deploys a deposit contract of your own to testnet, so your deposit addresses and ids do not collide with
-the hosted demo or with anyone else's run. Its id goes in `.env`, which is git-ignored. The admin key is created in the
-Stellar CLI's key store and funded by friendbot; no key is written to the repository. It then runs
-`docker compose up -d --build` (Manivard :8080, Kettle & Kiln :8081, Assay :8090, Postgres), waits for them and
-prints a demo account's `W...` address. To use a contract you deployed yourself, put `MANIVARD_CONTRACT=C...` in `.env`
-and run `docker compose up --build`.
+This deploys a deposit contract of your own to testnet, so your addresses never collide with the hosted demo or with
+anyone else's run. Its id is saved in `.env`, which git ignores. It creates a test key in the Stellar CLI's key store,
+funded by the testnet's friendbot, so no key is written into the repository. It then builds and starts Manivard, Assay,
+Postgres and the shop with Docker, waits until they answer, and prints a demo account's `W...` address. The first run
+builds three images and a contract, so expect it to take several minutes. The script ends with the line "Next: the three demo
+cases".
 
-Open http://localhost:8080 for the console and top-up page and http://localhost:8081 for the shop (demo login
-`buyer@kettle-and-kiln.example` / `kettle-demo`). Send testnet XLM to the `W...` address and the deposit appears live.
-The three demo cases are run with the scripts in the table above and need funded testnet keys in the Stellar CLI's store
-(see "The three demo cases"). Without Docker, see "Running the watcher".
+**Step 3. Look at it.**
 
-**What has been run.** On Dec 17 the three images (Manivard, Assay at `v0.1.0`, the shop) were built from these
-Dockerfiles and started with compose against a contract deployed by `scripts/seed-demo.sh`
-(`CAMVJCU5YCKWM7SVGI2RQEYUWAWUJAWNTUOYT7FYVO5HM2DKVIIKMXPY`); Manivard connected to Assay, and demo case 1 passed on it:
-payment [`1f73e788…`](https://stellar.expert/explorer/testnet/tx/1f73e788de926589ad724d47ab7ed9f80a919b9668bc98587199f3057709f84c) credited and the shop marked order KK-6K4RK paid. That run used a compose
-override with host networking and the sandbox's proxy certificate, because the sandbox it ran in cannot reach the
-internet from inside containers; the compose file as committed has not been run on a machine without that proxy.
-Cases 2 and 3 were not run on the compose stack (they passed on the hosted pair).
+- http://localhost:8080 is the console and the top-up page. The top-up page shows a `W...` address you can send testnet
+  XLM to; the deposit appears live.
+- http://localhost:8081 is the shop. Sign in with `buyer@kettle-and-kiln.example` / `kettle-demo`.
+
+**Step 4. Run the three demo cases.**
+
+```bash
+scripts/demo-all.sh
+```
+
+It creates and funds the other test keys it needs, issues the `TRAP` test asset, and then runs: (1) a shop order paid
+and credited once; (2) a payment in an asset whose issuer can claw it back, quarantined by Umbra and refunded on chain;
+(3) the shop's webhook switched off while a payment arrives, then recovered. It prints a block per case with explorer
+links for every transaction and ends with a summary of three `PASS` lines and "All three cases passed." It takes a few
+minutes on testnet. Watch the console while it runs: the deposits appear, the quarantined one shows Umbra's reasons, and the
+Webhooks and Reconciliation pages show the failed delivery and its recovery.
+
+**Step 5. Stop it.**
+
+```bash
+docker compose down -v
+```
+
+`-v` also deletes the local database, so the next run starts empty. Your contract and keys stay (in `.env` and the key
+store), and `scripts/seed-demo.sh` reuses them.
+
+**If something goes wrong**
+
+| What you see | What to do |
+|---|---|
+| `doctor.sh` prints `FIX ...` | Do what the line says, then run it again |
+| `Cannot connect to the Docker daemon` | Start Docker Desktop (or `sudo systemctl start docker`) and run `scripts/seed-demo.sh` again |
+| `port is already allocated` | Something else uses 8080, 8081 or 8090; stop it, or run `docker compose down` if it is an earlier run |
+| Friendbot or `stellar keys ... --fund` fails | The testnet faucet is busy; wait a minute and run the same command again, it continues where it stopped |
+| `Manivard is not answering` | `docker compose ps` and `docker compose logs manivardd` show why; the usual cause is a wrong or missing `MANIVARD_CONTRACT` in `.env` |
+| A case says it did not reach "paid" | Testnet was slow; run `scripts/demo-all.sh` again (each run uses new orders) |
+| You want to use a contract you deployed yourself | Put `MANIVARD_CONTRACT=C...` in `.env` and run `docker compose up --build`; the demo scripts find the admin key by asking the contract |
+
+Without Docker, see "Running the watcher".
+
+**What has been run.** On Dec 17 and again on Dec 23 the three images (Manivard, Assay at `v0.1.0`, the shop) were built
+from these Dockerfiles and started with compose against a contract deployed by `scripts/seed-demo.sh`. The Dec 23 run
+used a key store with no earlier keys in it and a contract deployed that day by the same script, as a new user would
+have: `scripts/demo-all.sh` created and funded its own keys and passed all three cases. Manivard connected to Assay
+(`MANIVARD_ASSAY_URL`); the contract was
+[`CCIIHEKP…4OQVAN`](https://stellar.expert/explorer/testnet/contract/CCIIHEKPO53TOV2JIOXGMZG46NRGINGQGREA6TBUYQBK72H4R44OQVAN),
+and the three cases were order KK-EAWLC paid by
+[`6c9c0fce…`](https://stellar.expert/explorer/testnet/tx/6c9c0fce29b58337ab7f159ebb4a165fb1b131e3c20a1152a2cecb32c4b9dcb1),
+a `TRAP` payment
+[`46cd28ba…`](https://stellar.expert/explorer/testnet/tx/46cd28bae1ac2bd145b6f27ccb9034db4dc72436867d102ea12bee96cde16a8f)
+quarantined and refunded in
+[`911dec13…`](https://stellar.expert/explorer/testnet/tx/911dec1381f9eda0f3bd3ade3c4a9f902940331c966a413bac2530cb70238267),
+and order KK-CERV2 paid after a webhook outage by
+[`cb9ee829…`](https://stellar.expert/explorer/testnet/tx/cb9ee829fb4b19d18d9f8252d20c375556100de204d2782be18203481239b6f3).
+Both runs used a compose override with host networking and the sandbox's proxy certificate, because the sandbox they ran
+in cannot reach the internet from inside containers; the compose file as committed has not been run on a machine without
+that proxy, nor on macOS or Windows. The same `scripts/demo-all.sh` run natively (Manivard and the shop as plain
+processes, a new contract, new keys) also passed on Dec 23.
 
 | | What it does | Where |
 |---|---|---|
@@ -345,7 +434,7 @@ payments and ask a seller about a product (`TestSavedItems`, `TestEnquiries`); a
 orders, answers and disputes (`TestBuyerNotifications`); sellers get a sales page (`TestSellerAnalytics`); the admin gets an
 account list and an append-only audit log of admin actions (`TestAuditLogAndUsers`). Lighthouse on the local build (Dec 17, mobile
 preset): performance 97 to 100, accessibility 100, best practices 100, SEO 100 on the home, shop, product, sellers
-and seller pages; the dispute pages and the pages added on Dec 22 were not run through Lighthouse.
+and seller pages. On Dec 23 the pages added on Dec 22 (saved items, payments, notifications, questions, sales, accounts, audit log) were run in light and dark on the mobile and desktop presets: performance 99 to 100, accessibility, best practices and SEO 100 (`docs/ui-qa.md`, section 6); the dispute pages were not run.
 
 The shop's whole Manivard integration is four functions in `examples/marketplace/internal/payments/payments.go`: `CreateIntent`,
 `Subscribe`, `Handler` (the signed-webhook endpoint) and `ReconcileOnce`, 87 non-blank, non-comment lines counted on Dec 17. 
@@ -365,7 +454,7 @@ dollars and are paid in XLM at a fixed, labelled demo rate (`SHOP_XLM_PER_USD`),
 ```bash
 # 1. a deposit contract of your own (the hosted one has a database following it already)
 MANIVARD_ADMIN=mv-admin scripts/deploy-testnet.sh        # prints the contract id; allow-lists XLM and Circle USDC
-scripts/trap-asset.sh                                    # once: the TRAP (clawback) asset for case 2
+scripts/trap-asset.sh                                    # optional: case 2 runs it for you when the TRAP key is missing
 # 2. the daemon, with quick webhook retries so case 3 takes a minute
 MANIVARD_CONTRACT=C... DATABASE_URL=postgres://... MANIVARD_WEBHOOK_MAX_ATTEMPTS=3 MANIVARD_WEBHOOK_BACKOFF=2s \
   MANIVARD_WEBHOOK_ALLOW_PRIVATE=1 go run ./cmd/manivardd
@@ -378,9 +467,13 @@ scripts/demo-webhook-recovery.sh
 scripts/demo-sweep.sh                                    # after a case: sweep the contract's XLM to the treasury
 ```
 
-The scripts need the `stellar` CLI, `curl` and `jq`, and keys named `mv-sender` (pays) and `mv-admin` (the contract
-admin) in the `stellar keys` store; override with `DEMO_SENDER` and `DEMO_ADMIN`. `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1`
-is needed because the shop listens on 127.0.0.1, which Manivard refuses by default.
+`scripts/demo-all.sh` runs the three cases in a row and prints a summary. The scripts need the `stellar` CLI, `curl` and
+`jq` (`scripts/doctor.sh quick` checks them). They create and fund the sender key (`mv-sender`, override with
+`DEMO_SENDER`) and issue the `TRAP` asset themselves, and find the contract's admin key in the `stellar keys` store by
+asking the contract who its admin is (set `DEMO_ADMIN` to choose one); refunds and sweeps fail with a clear message if
+that key is not in the store. `MANIVARD_WEBHOOK_ALLOW_PRIVATE=1` is needed because the shop listens on 127.0.0.1,
+which Manivard refuses by default. If Manivard runs with `MANIVARD_OPERATOR_TOKEN`, export the same value when running
+case 2 or the sweep, because recording a refund or a sweep needs it.
 
 Run on testnet on Dec 16 2026 against Manivard's own development contract
 [`CA3B4YOO…5TPL`](https://stellar.expert/explorer/testnet/contract/CA3B4YOOXXCZRSYJETFEAMDTZ2DZ5SYIR3V4MD3Q57JQQYYEEQSR5TPL)
@@ -440,6 +533,19 @@ Three screen recordings of the cases were made on the hosted pair on Dec 17 with
 The hosted Manivard runs with `MANIVARD_WEBHOOK_MAX_ATTEMPTS=3` and `MANIVARD_WEBHOOK_BACKOFF=2s` so case 3 takes a minute.
 
 After the on-chain confirmation was added, the hosted pair ran case 1 (order KK-DKFTE, payment [`40d91c95…`](https://stellar.expert/explorer/testnet/tx/40d91c954ad71499cbda197bc9937f1fe3602468ed6ff700043c02c90cfb1d77)), case 2 (KK-Z6JQX, payment [`7c1f0134…`](https://stellar.expert/explorer/testnet/tx/7c1f013493564f59bc4fcac7e3e97124aaa44d2e87aa45d3ade3c0158f87c485), refund [`8e69cb82…`](https://stellar.expert/explorer/testnet/tx/8e69cb82d2b22c3ad95d5c155c25495976e8ed3c5f3b4befebeae77f84ca0fbf)) and a sweep ([`2db1e707…`](https://stellar.expert/explorer/testnet/tx/2db1e707a1baf3556f5991ef340afd6f2f29d74c4471521ae5e371218ddae229)); each refund and sweep was recorded only after Manivard read its event from the chain.
+
+On Dec 22 the hosted database was moved to a larger Postgres plan (Fly managed Postgres, "Basic") after the small one stalled
+under the new pages, and the three cases were re-run on the hosted pair afterwards (Dec 22 and 23). Case 1: order KK-LXJXS,
+payment [`101977ba…`](https://stellar.expert/explorer/testnet/tx/101977ba9eb12885af03549f098efa4635c1c00230791bd1015ccc6d8fede23b)
+(deposit 93 credited). Case 2: order KK-W88EA, `TRAP` payment
+[`9eac2d80…`](https://stellar.expert/explorer/testnet/tx/9eac2d805c76cf639b090aede1553432a8de733d3fe6a83a0d4345ab5b47869c)
+quarantined for `issuer_clawback` (deposit 95), refunded in
+[`76583723…`](https://stellar.expert/explorer/testnet/tx/76583723a59bf63c0579e5c3c1f7940139112c22ae5301836a823547199e153f).
+Case 3: order KK-CU2RA, payment
+[`b79bf4a9…`](https://stellar.expert/explorer/testnet/tx/b79bf4a947918a367fb886d0234aa44a113e2d6d60f539f9d1ca50700f0d7693)
+credited as deposit 94 while the shop's endpoint was off, order `paid` after recovery. After the move, `/shop` and
+`/api/deposits` answered in 0.17 to 0.25 s over 12 repeated requests; before it they sometimes took 1 to 36 s. The reconciler
+still lists 15 open `webhook_delivery_failed` tasks from the slow period; they do not affect any credit.
 
 Correction: the first versions of the demo scripts read the wrong 64-character string out of the Stellar CLI's output
 as the refund transaction, so the refund of the hosted order KK-1002 (deposit 6) is recorded in the hosted journal under
