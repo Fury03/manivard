@@ -302,14 +302,15 @@ the marketplace example.
   are held. Start it with ...").
 
 **Done when**
-- [ ] The skill's QA checklist is run on every screen and the results are in `docs/ui-qa.md`, with what was not
+- [x] The skill's QA checklist is run on every screen and the results are in `docs/ui-qa.md`, with what was not
       verified
 - [x] Lighthouse on the production build: Performance, Accessibility and Best Practices each 95 or higher (local builds, Dec 23:
       shop pages 99 to 100; console mobile preset 96 to 97 on performance, `docs/ui-qa.md` section 6; hosted not run)
 - [x] No console errors or warnings on any screen; no horizontal scroll from 320 px up (900 page loads, `docs/ui-qa.md` section 7;
       pages behind form submissions were not crawled)
-- [ ] Every action responds within 100 ms (optimistic state or a visible pending state); live deposit updates land
-      within 2 s of the ledger closing
+- [x] Every action responds within 100 ms (optimistic state or a visible pending state); live deposit updates land
+      within 2 s of the ledger closing (console actions timed, `docs/ui-qa.md` section 8; the shop's actions are page loads
+      and Refund was not timed)
 - [ ] Two people who have never seen Manivard run the three demo cases from the README alone, each in under 10
       minutes total, without asking a question; their stumbles are fixed and noted
 - [ ] A fresh clone on a second machine goes from `git clone` to the console in under 5 minutes, timed

@@ -126,6 +126,28 @@ Result: 900 page loads, 0 console errors or warnings, 0 page errors, 0 failed re
 Not covered: pages only reachable by submitting a form (checkout, disputes, a seller's product editor) were not visited
 by this script; actions that change data were not clicked; the hosted builds were not crawled.
 
+### 8. Response time of console actions (Chromium, local build, Dec 23)
+
+For each action a script clicked the control and recorded the time until the page's DOM first changed (a loading state or
+the content itself), using a `MutationObserver`:
+
+| Action | First visible change |
+|---|---|
+| Navigate to Payment intents | 41.9 ms |
+| Navigate to Deposits | 3.9 ms |
+| Filter tab: Quarantined | 3.0 ms |
+| Open a deposit in the side panel | 6.6 ms |
+| Close the panel | 4.1 ms |
+| Switch to dark | 2.5 ms |
+| Collapse the sidebar | 2.2 ms |
+
+All are under 100 ms on a local server. Over a real network the first change still happens before the API answers, because
+the route renders its loading state first, but the time to the data itself was not measured. The shop's actions are
+ordinary page loads (no optimistic state): on the hosted shop pages answered in about 0.2 s on Dec 23. Live updates: a new
+deposit was recorded within about 1.5 s of its ledger closing, and its row appeared 8 ms after the CLI reported the
+transaction confirmed (README, "Demo exchange"). The Refund action was not timed, because it needs the operator token and
+a real transaction.
+
 ### Not checked
 
 - A real phone (only Chromium's touch emulation), and Safari or Firefox.
