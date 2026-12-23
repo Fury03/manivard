@@ -5,6 +5,7 @@
 # Manivard http://localhost:8080   Kettle & Kiln http://localhost:8081   Assay http://localhost:8090
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: manivard
@@ -20,12 +21,14 @@ services:
       retries: 20
 
   assay:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/assay.Dockerfile
     ports: ["8090:8090"]
 
   manivardd:
+    restart: unless-stopped
     build: .
     depends_on:
       postgres: { condition: service_healthy }
@@ -44,6 +47,7 @@ services:
     ports: ["8080:8080"]
 
   shop:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/shop.Dockerfile
