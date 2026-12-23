@@ -19,6 +19,7 @@ MANIVARD_URL="${MANIVARD_URL:-http://127.0.0.1:8080}"
 SHOP_URL="${SHOP_URL:-http://127.0.0.1:8081}"
 need() { command -v "$1" >/dev/null || { echo "error: $1 is required" >&2; exit 1; }; }
 need curl; need jq
+scripts/doctor.sh $([ "${NO_COMPOSE:-}" = 1 ] && echo quick) >&2 || { echo "error: fix the lines marked FIX above, then run this again" >&2; exit 1; }
 
 if ! grep -q '^MANIVARD_CONTRACT=C' .env 2>/dev/null; then
   need stellar
@@ -50,5 +51,5 @@ echo
 echo "Demo account $(jq -r .id <<<"$acct") has this deposit address (send testnet XLM or USDC to it):"
 echo "  $(jq -r .address <<<"$acct")"
 echo
-echo "Next: the three demo cases (scripts/demo-success.sh, demo-quarantine-refund.sh, demo-webhook-recovery.sh);"
-echo "see README, \"The three demo cases\"."
+echo "Next: scripts/demo-all.sh runs the three demo cases (or run demo-success.sh, demo-quarantine-refund.sh and"
+echo "demo-webhook-recovery.sh one at a time); see README, \"The three demo cases\"."

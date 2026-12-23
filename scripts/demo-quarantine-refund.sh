@@ -2,9 +2,14 @@
 # Case 2, quarantine and refund: a clawback-enabled asset (TRAP) is sent to an order's address.
 # Umbra quarantines it and the shop shows the order as under review. The operator refunds it with
 # the contract's admin key, records the refund, and the order shows refunded.
-# Run scripts/trap-asset.sh once first, so the TRAP asset and its contract exist.
+# The TRAP asset is issued on the first run (scripts/trap-asset.sh); the admin key is found automatically.
 . "$(dirname "$0")/demo-lib.sh"
 check_stack
+find_admin
+if ! stellar keys address "${TRAP_ISSUER:-mv-trap-issuer}" >/dev/null 2>&1; then
+  note "issuing the TRAP asset (scripts/trap-asset.sh)"
+  "$(dirname "$0")/trap-asset.sh" >/dev/null || die "could not issue the TRAP asset"
+fi
 
 TRAP_ISSUER="${TRAP_ISSUER:-mv-trap-issuer}"
 TRAP_CODE="${TRAP_CODE:-TRAP}"

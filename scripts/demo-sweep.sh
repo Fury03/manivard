@@ -5,7 +5,9 @@
 # after a case that left XLM in the contract (for example scripts/demo-success.sh).
 . "$(dirname "$0")/demo-lib.sh"
 check_stack
+find_admin
 DEMO_TREASURY="${DEMO_TREASURY:-mv-treasury}"
+ensure_key "$DEMO_TREASURY"
 SAC=$(sac_of native)
 TREASURY=$(stellar keys address "$DEMO_TREASURY")
 

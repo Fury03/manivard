@@ -10,7 +10,7 @@ MANIVARD_URL="${MANIVARD_URL:-http://127.0.0.1:8080}"
 SHOP_URL="${SHOP_URL:-http://127.0.0.1:8081}"
 DEMO_NETWORK="${DEMO_NETWORK:-testnet}"
 DEMO_SENDER="${DEMO_SENDER:-mv-sender}"
-DEMO_ADMIN="${DEMO_ADMIN:-mv-admin}"
+DEMO_ADMIN="${DEMO_ADMIN:-}"   # empty: found by asking the contract who its admin is (see find_admin)
 EXPLORER="${EXPLORER:-https://stellar.expert/explorer/testnet/tx}"
 
 say()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -20,11 +20,31 @@ die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "$1 is not installed"; }
 need curl; need jq; need stellar
 
+# ensure_key <name>: creates and funds a testnet key in the stellar key store if it is not there yet.
+ensure_key() {
+  stellar keys address "$1" >/dev/null 2>&1 && return 0
+  note "creating and funding testnet key $1 (friendbot)"
+  stellar keys generate "$1" --network "$DEMO_NETWORK" --fund >/dev/null 2>&1 || die "could not create and fund the key $1; is friendbot reachable?"
+}
+
+# find_admin: sets DEMO_ADMIN to the key in the store that is the contract's admin, so a run against a
+# contract that scripts/seed-demo.sh deployed (admin manivard-demo-admin) or any other works with no setting.
+find_admin() {
+  [ -n "$DEMO_ADMIN" ] && return 0
+  local want k
+  want=$(stellar contract invoke --network "$DEMO_NETWORK" --source "$DEMO_SENDER" --id "$CONTRACT" -- admin 2>/dev/null | tr -d '"') || true
+  for k in $(stellar keys ls 2>/dev/null); do
+    [ "$(stellar keys address "$k" 2>/dev/null)" = "$want" ] && { DEMO_ADMIN=$k; return 0; }
+  done
+  die "the contract's admin is ${want:-unknown}, and no key in the stellar key store matches it. Refunds need the admin key: add it with 'stellar keys add <name> --secret-key', or set DEMO_ADMIN=<name>."
+}
+
 check_stack() {
   curl -fsS "$MANIVARD_URL/api/config" >/dev/null || die "Manivard is not answering at $MANIVARD_URL. Start manivardd first (see README)."
   curl -fsS "$SHOP_URL/demo/state" >/dev/null || die "the shop is not answering at $SHOP_URL. Start it with: SHOP_DEMO=1 SHOP_SEED=1 SHOP_ASSET=native DATABASE_URL=... go run ./examples/marketplace"
   CONTRACT=$(curl -fsS "$MANIVARD_URL/api/config" | jq -r '.contract // .contract_id')
   note "Manivard $MANIVARD_URL, contract $CONTRACT"
+  ensure_key "$DEMO_SENDER"
 }
 
 # sac_of <id or code>: the asset contract id from Manivard's allow-list.

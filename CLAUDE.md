@@ -94,6 +94,8 @@ scripts/trap-asset.sh             # issue the TRAP (clawback) and look-alike USD
 go run ./cmd/waddr <C...> <id>    # a user's W... address
 DATABASE_URL=postgres://.../shop SHOP_SEED=1 SHOP_DEMO=1 SHOP_ASSET=native go run ./examples/marketplace   # Kettle & Kiln on :8081 (own Postgres; needs manivardd)
 scripts/demo-success.sh | demo-quarantine-refund.sh | demo-webhook-recovery.sh   # the three demo cases (README: "The three demo cases")
+scripts/doctor.sh                # checks the tools, Docker, ports and network a full run needs; changes nothing
+scripts/demo-all.sh               # the three demo cases in a row, with their own keys and TRAP asset, and a summary
 scripts/walletkit/build.sh        # rebuild web/static/vendor/stellar-wallets-kit.js (Node 22+, pinned lockfile)
 DATABASE_URL=postgres://... MANIVARD_CONTRACT=C... go run ./cmd/manivardd   # watcher + demo UI on :8080 (env vars in README)
 MANIVARD_TEST_DATABASE_URL=postgres://... go test ./...   # also run ledger and watcher tests on Postgres
