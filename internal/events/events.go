@@ -156,6 +156,11 @@ type Filter struct {
 	SubscriptionID string
 	EventID        string
 	Status         string
+	// Type keeps only deliveries of events of this type.
+	Type string
+	// Limit is the most deliveries returned, oldest first. Zero means 500; a caller that must see every
+	// delivery (the reconciler) asks for more.
+	Limit int
 }
 
 // Store keeps subscriptions and deliveries next to the outbox.

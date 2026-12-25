@@ -222,7 +222,9 @@ func (r *Reconciler) creditedNotDelivered(ctx context.Context, rep *Report) erro
 	if err != nil {
 		return err
 	}
-	dels, err := r.Store.Deliveries(ctx, events.Filter{})
+	// Every credited event's delivery, not just the first page: with the default page, a database with more than
+	// 500 deliveries made recent credits look as if they had never been queued.
+	dels, err := r.Store.Deliveries(ctx, events.Filter{Type: lifecycle.EventCredited, Limit: 1_000_000})
 	if err != nil {
 		return err
 	}

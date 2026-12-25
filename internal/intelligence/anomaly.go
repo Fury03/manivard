@@ -84,7 +84,7 @@ func Detect(ctx context.Context, r Reader, cfg Config, now time.Time) ([]Anomaly
 	if err != nil {
 		return nil, fmt.Errorf("intelligence: read events: %w", err)
 	}
-	dels, err := r.Deliveries(ctx, events.Filter{})
+	dels, err := r.Deliveries(ctx, events.Filter{Limit: 1_000_000}) // the default page would hide every delivery after the first 500
 	if err != nil {
 		return nil, fmt.Errorf("intelligence: read deliveries: %w", err)
 	}

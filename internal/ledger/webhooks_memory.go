@@ -192,10 +192,17 @@ func (m *Memory) Deliveries(ctx context.Context, f events.Filter) ([]events.Deli
 		ev := m.events[d.seq-1]
 		if (f.ID != 0 && d.ID != f.ID) || (f.DepositID != 0 && ev.DepositID != f.DepositID) || (f.IntentID != "" && ev.IntentID != f.IntentID) ||
 			(f.SubscriptionID != "" && d.SubscriptionID != f.SubscriptionID) || (f.EventID != "" && d.EventID != f.EventID) ||
-			(f.Status != "" && d.Status != f.Status) {
+			(f.Status != "" && d.Status != f.Status) || (f.Type != "" && ev.Type != f.Type) {
 			continue
 		}
 		out = append(out, d.Delivery)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 500
+	}
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out, ctx.Err()
 }

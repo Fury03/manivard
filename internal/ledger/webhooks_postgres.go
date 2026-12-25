@@ -322,11 +322,18 @@ func (p *Postgres) Deliveries(ctx context.Context, f events.Filter) ([]events.De
 	if f.Status != "" {
 		add("d.status = $%d", f.Status)
 	}
+	if f.Type != "" {
+		add("e.type = $%d", f.Type)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 500
+	}
 	q := `SELECT ` + deliveryColumns + ` FROM webhook_deliveries d JOIN outbox_events e ON e.id = d.event_id`
 	if len(where) > 0 {
 		q += ` WHERE ` + strings.Join(where, " AND ")
 	}
-	q += ` ORDER BY d.id LIMIT 500`
+	q += fmt.Sprintf(` ORDER BY d.id LIMIT %d`, limit)
 	rows, err := p.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err

@@ -513,3 +513,29 @@ func TestFailureNoticesDoNotMultiply(t *testing.T) {
 		})
 	}
 }
+
+func TestDeliveryFilterTypeAndLimit(t *testing.T) {
+	for name, open := range ledgertest.Stores(t) {
+		t.Run(name, func(t *testing.T) {
+			st := open(t)
+			ctx := context.Background()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+			defer srv.Close()
+			subscribe(t, st, srv.URL)
+			credit(t, st, 8)
+			c := &clock{t: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)}
+			drain(t, st, &events.Dispatcher{Store: st, Client: srv.Client(), Log: quiet, Now: c.now, Batch: 50}, c)
+			all, err := st.Deliveries(ctx, events.Filter{})
+			if err != nil || len(all) != 40 {
+				t.Fatalf("all deliveries: %d, %v (want 40: five events for each of eight deposits)", len(all), err)
+			}
+			if got, _ := st.Deliveries(ctx, events.Filter{Limit: 5}); len(got) != 5 || got[0].ID != all[0].ID {
+				t.Errorf("limit 5 gave %d, oldest first: %+v", len(got), got)
+			}
+			credited, err := st.Deliveries(ctx, events.Filter{Type: lifecycle.EventCredited})
+			if err != nil || len(credited) != 8 {
+				t.Errorf("credited deliveries: %d, %v (want 8, one per deposit)", len(credited), err)
+			}
+		})
+	}
+}

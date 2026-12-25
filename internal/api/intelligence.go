@@ -89,7 +89,7 @@ func (s *Server) intelOverview(w http.ResponseWriter, r *http.Request) {
 			out.Health.Deposits = append(out.Health.Deposits, countRow{string(st), n})
 		}
 	}
-	dels, err := s.Store.Deliveries(ctx, events.Filter{})
+	dels, err := s.Store.Deliveries(ctx, events.Filter{Limit: 1_000_000}) // not the default page of 500
 	if err != nil {
 		s.fail(w, r, "read the deliveries", err)
 		return
