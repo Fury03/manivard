@@ -163,7 +163,15 @@ and order KK-CERV2 paid after a webhook outage by
 [`cb9ee829…`](https://stellar.expert/explorer/testnet/tx/cb9ee829fb4b19d18d9f8252d20c375556100de204d2782be18203481239b6f3).
 Both runs used a compose override with host networking and the sandbox's proxy certificate, because the sandbox they ran
 in cannot reach the internet from inside containers; the compose file as committed has not been run on a machine without
-that proxy, nor on macOS or Windows. The same `scripts/demo-all.sh` run natively (Manivard and the shop as plain
+that proxy, nor on macOS or Windows. On Dec 25 the same was done from a fresh `git clone` of `main` (commit `5246490`) in an empty folder: `go build`, `go vet` and
+`go test` passed, `scripts/seed-demo.sh` built the contract and deployed
+[`CAO5BDLT…EC34S`](https://stellar.expert/explorer/testnet/contract/CAO5BDLT3ARLCESKTMIHFFSMMTWNRMI3EQDLWKB5CQ7SXDR4PGWEC34S),
+compose built and started the four containers, and `scripts/demo-all.sh` created new keys and passed all three cases: order
+KK-GENDY paid by [`192a732a…`](https://stellar.expert/explorer/testnet/tx/192a732a0cda8303b70146947046645f44f4e45ca96465731f4ae7a7917600f2),
+a `TRAP` payment [`576838ad…`](https://stellar.expert/explorer/testnet/tx/576838adbafd69c24100b0cb7c8dd6205fdd5f3cf5e03ae1452cc16fc41db5cf)
+refunded in [`160d7e9b…`](https://stellar.expert/explorer/testnet/tx/160d7e9bb6e34c44f4bdefcd8ff6d57f3b3bfa516f8c53e65cce8435336e5cfd),
+and order KK-MTYMN paid after a webhook outage by [`5fb0c76c…`](https://stellar.expert/explorer/testnet/tx/5fb0c76cf74b07616ee44cf3b0db36742ae63456bcc75d0393319674bbcab2be).
+It was still the same sandbox, with the same networking override, so it is not a clean second machine. The same `scripts/demo-all.sh` run natively (Manivard and the shop as plain
 processes, a new contract, new keys) also passed on Dec 23.
 
 | | What it does | Where |
