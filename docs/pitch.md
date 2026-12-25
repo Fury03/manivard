@@ -21,7 +21,7 @@ catches what went wrong; and an optional, read-only assistant explains decisions
 | Claim | Where to check it |
 |---|---|
 | CAP-84 exists, is implemented, and is in Protocol 30 | [cap-0084.md](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) (Status: Implemented, Protocol version: 30) |
-| Nothing in the Stellar Ecosystem DB uses muxed contract addresses for per-user deposits | the search and the command to rerun it in [docs/prior-work.md](prior-work.md) (searched Dec 16 against commit `8aecb0f`); this is one database, not a survey of the whole ecosystem |
+| Nothing in the Stellar Ecosystem DB uses muxed contract addresses for per-user deposits | the search and the command to rerun it in [docs/prior-work.md](prior-work.md) (searched Dec 16 against commit `8aecb0f`); this is one database, not a survey of the whole ecosystem; a second search of Stellar Raven's indexes on Dec 26 found no other project using CAP-84 addresses for per-user deposits or screening deposits against asset safety data (not a claim to be first or only) |
 | A `W...` address is the contract plus an id | `go run ./cmd/waddr <C...> <id>`; the address page in the console |
 | Crediting happens once | unique key on `(tx_hash, event_index)`; the duplicate, restart and replay tests in `internal/watcher/watcher_test.go`, run on Postgres in CI |
 | Umbra fails closed | an error, a timeout or an unknown asset is `hold`; tests in `internal/umbra`; [docs/umbra.md](umbra.md) |
