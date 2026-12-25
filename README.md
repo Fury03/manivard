@@ -69,6 +69,18 @@ operator holds, so to run all three cases yourself use option B.
 This starts the whole stack on your machine and runs all three demo cases against your own contract. It works on
 Linux (where it was tested) and should on macOS; on Windows use WSL 2, because the scripts are bash.
 
+**In short, once the tools are installed (Step 0):**
+
+```bash
+git clone https://github.com/Fury03/manivard.git && cd manivard
+scripts/doctor.sh          # checks your machine; ends with "Ready."
+scripts/seed-demo.sh       # deploys your contract, starts everything, prints a W... address
+scripts/demo-all.sh        # runs the three demo cases; ends with "All three cases passed."
+docker compose down -v     # stop and delete the local data when you are done
+```
+
+Below, each step says what you should see, so you know it worked before you go on.
+
 **Step 0. Install what it needs once.**
 
 | You need | How to get it |
@@ -122,6 +134,27 @@ and credited once; (2) a payment in an asset whose issuer can claw it back, quar
 links for every transaction and ends with a summary of three `PASS` lines and "All three cases passed." It takes a few
 minutes on testnet. Watch the console while it runs: the deposits appear, the quarantined one shows Umbra's reasons, and the
 Webhooks and Reconciliation pages show the failed delivery and its recovery.
+
+**Step 4b. Send a payment yourself (optional).** Open http://localhost:8080, choose "Top-up account", and copy the `W...`
+address. From the Stellar CLI, send it testnet XLM (`payer` can be any key name; friendbot funds it):
+
+```bash
+stellar keys generate payer --network testnet --fund
+stellar contract invoke --network testnet --source payer --id "$(stellar contract id asset --network testnet --asset native)" -- \
+  transfer --from "$(stellar keys address payer)" --to W...YOUR_ADDRESS... --amount 50000000
+```
+
+`50000000` is 5 XLM (seven decimal places). Within a few seconds the deposit appears on the top-up page and in the console's
+Deposits list as credited, with its decision record.
+
+**Where to look in the console** (http://localhost:8080/ops), in this order:
+
+1. **Deposits**: click a row for the lifecycle, Umbra's decision (policy version, evidence, reasons) and the journal lines.
+   The "Quarantined" filter shows the `TRAP` deposit from case 2; its panel has the refund steps.
+2. **Payment intents**: one per shop order, with the order's `W...` address.
+3. **Webhooks**: each delivery and its attempts; case 3's failed ones are here.
+4. **Reconciliation**: open tasks, and the pass that closed them.
+5. **Treasury**: what the contract holds, what customers are owed, and the sweep command.
 
 **Step 5. Stop it.**
 
