@@ -618,6 +618,19 @@ Assay's own deploys and transaction hashes belong to Assay. They are not evidenc
 rules: `missing-auth`, `panic-in-contract` and `unchecked-arithmetic`. It is a linter, not an audit.
 `.plumbline.toml` excludes one test-only file, `src/model.rs`, which never ships in the wasm.
 
+## Prior work by others
+
+We searched the Stellar Ecosystem DB (Dec 16 2026) and Stellar Raven (Dec 26 2026) and found no other project using CAP-84
+(`W...`) addresses for per-user deposits or screening incoming deposits against asset safety data. That covers public
+listings and repositories only, so a private or unlisted project could exist, and we do not say Manivard is the first or
+the only one. The address idea is not ours: CAP-84 is the protocol's, the Stellar Development Foundation
+[promotes it for this use](https://stellar.org/blog/developers/introducing-bell-protocol-30-on-stellar), and exchanges
+already do something similar with `M...` addresses. What Manivard adds is the combination: one contract and an id
+per customer or payment, plus a safety verdict (Umbra) before anything is credited. The closest project Raven found,
+[Stellar Address Kit](https://github.com/Boxkit-Labs/stellar-address-kit), reads a customer id from an `M...` address or a
+memo and does not mention `W...` addresses. The searches, their exact queries and the projects compared are in
+[docs/prior-work.md](docs/prior-work.md).
+
 ## Earlier work
 
 Built by the same author before the hackathon window (Dec 14 2026 17:00 Lagos).
