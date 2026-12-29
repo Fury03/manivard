@@ -48,6 +48,29 @@ flowchart LR
 
 Transactions for each case are listed under "The three demo cases" and "The hosted shop" below.
 
+## What is real, and what is not
+
+**Real, and run on Stellar testnet:** the deposit contract and its `sweep`, `refund` and allow list; `W...` addresses derived
+from the contract and an id; the watcher reading SAC `transfer` events from SDF's testnet RPC; Umbra's verdicts under a
+versioned policy, with Assay's evidence and Horizon's issuer flags; the append-only journal and the lifecycle state machine
+in Postgres; signed webhooks with retries; reconciliation; the Go SDK. Every contract id and transaction hash listed in this
+README opens on the Stellar explorer.
+
+**Demo or mocked, on purpose:**
+- Kettle & Kiln is a demo shop with a made-up catalogue and fictional sellers. Prices are in US dollars and paid in testnet
+  XLM at a fixed, labelled rate (`SHOP_XLM_PER_USD`), not a market price. It pays no seller out and takes no cards.
+- `TRAP` (an asset whose issuer can claw back) and the look-alike `USDC` are test assets we issued ourselves to show Umbra
+  refusing them. Testnet XLM and Circle's testnet USDC are the assets Umbra credits.
+- Refunds and sweeps are run on chain by an operator with the contract admin key; the console holds no keys and only
+  records them, after checking the transaction against the contract's events.
+- The Deposit Intelligence layer is optional and read-only. Without an API key it shows its rule-based findings only; its one
+  live run of free-form questions gave one wrong sentence (`docs/intelligence.md`).
+- The demo videos use a synthetic voice.
+
+**Not done:** mainnet, an audit of the contract, per-customer authentication on `/v1` (only refund, sweep and assistant
+routes need the operator token), and any comparison against alternatives. See "Path to production (mainnet)" and
+`docs/security.md`.
+
 ## How to run
 
 There are two ways to see it. The first needs nothing installed.
@@ -80,6 +103,22 @@ docker compose down -v     # stop and delete the local data when you are done
 ```
 
 Below, each step says what you should see, so you know it worked before you go on.
+
+**Environment variables** (no secrets belong in the repo; put values in `.env`, which git ignores). `scripts/seed-demo.sh`
+and `docker-compose.yml` set the ones compose needs.
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres URL for Manivard (compose sets it) |
+| `MANIVARD_CONTRACT` | yes | the deposit contract id `C...`; `scripts/seed-demo.sh` deploys one and writes it to `.env` |
+| `MANIVARD_ASSAY_URL` | no | an `assay serve` instance; compose points it at the Assay container, and without it assets off the allow list are held |
+| `MANIVARD_RPC_URL`, `MANIVARD_NETWORK_PASSPHRASE` | no | default to SDF's testnet RPC and passphrase |
+| `MANIVARD_WEBHOOK_ALLOW_PRIVATE`, `MANIVARD_WEBHOOK_MAX_ATTEMPTS`, `MANIVARD_WEBHOOK_BACKOFF`, `MANIVARD_REDRIVE_AFTER` | no | let webhooks reach the local shop, and shorten retries so case 3 takes about a minute (compose sets them) |
+| `MANIVARD_OPERATOR_TOKEN` | no | when set, recording a refund or a sweep needs `Authorization: Bearer <token>` (export the same value when running case 2 or the sweep) |
+| `MANIVARD_LLM_API_KEY`, `MANIVARD_LLM_MODEL` | no | turn on the Intelligence page's questions; everything else works without them |
+| `DATABASE_URL`, `MANIVARD_URL`, `SHOP_PUBLIC_URL`, `SHOP_ASSET`, `SHOP_SEED`, `SHOP_DEMO`, `SHOP_ADDR` | shop only | the demo shop's own settings (compose sets them); `SHOP_DEMO=1` creates the demo logins, `SHOP_ADMIN_EMAIL` and `SHOP_ADMIN_PASSWORD` create an admin |
+
+The full list with defaults is in the comment at the top of `cmd/manivardd/main.go` and `examples/marketplace/main.go`.
 
 **Step 0. Install what it needs once.**
 
