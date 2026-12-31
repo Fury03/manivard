@@ -40,6 +40,8 @@ flowchart LR
 **Hosted demo (testnet):** [Manivard](https://manivard.fly.dev) (console and top-up page) and the demo marketplace
 [Kettle & Kiln](https://kettle-and-kiln.fly.dev). Both run on Stellar testnet with no real money.
 
+**Demo video:** https://vimeo.com/1258959755
+
 | Case | What happens | Run it |
 |---|---|---|
 | 1. Success | A shop order gets its own `W...` address; a payment credits once and the shop marks the order paid | `scripts/demo-success.sh` |
@@ -65,7 +67,7 @@ README opens on the Stellar explorer.
   records them, after checking the transaction against the contract's events.
 - The Deposit Intelligence layer is optional and read-only. Without an API key it shows its rule-based findings only; its one
   live run of free-form questions gave one wrong sentence (`docs/intelligence.md`).
-- The demo videos use a synthetic voice.
+- The demo video (https://vimeo.com/1258959755) uses a synthetic voice.
 
 **Not done:** mainnet, an audit of the contract, per-customer authentication on `/v1` (only refund, sweep and assistant
 routes need the operator token), and any comparison against alternatives. See "Path to production (mainnet)" and

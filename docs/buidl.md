@@ -71,5 +71,5 @@ anti-ai-frontend-ui skill is also earlier work. The README's "Earlier work" sect
 
 - Hosted demo: https://manivard.fly.dev (Manivard) and https://kettle-and-kiln.fly.dev (the shop)
 - Repository: https://github.com/Fury03/manivard
-- Video: TODO
+- Video: https://vimeo.com/1258959755
 - Wallet test transaction on the hosted demo: TODO
