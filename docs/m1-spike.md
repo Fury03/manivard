@@ -52,8 +52,9 @@ After both transfers, `balance` on the contract returns `100000000` for the XLM 
   `manivardd` builds and simulates the SAC `transfer` to the muxed contract address, and the wallet only signs a
   ready-made Soroban transaction. So any wallet the kit supports that signs Soroban transactions should work.
   Tried on Dec 16 with the kit's real wallet list and Hana module, with the extension itself replaced by a
-  stand-in that signs with the Stellar CLI (README, "Demo exchange", txs `32cdd0df…` and `c034376e…`). Not yet
-  tried: a real Varial, Albedo, Rabet or Hana install, and whether a wallet that builds the payment itself can type
+  stand-in that signs with the Stellar CLI (README, "Demo exchange", txs `32cdd0df…` and `c034376e…`). On Dec 31 a
+  real Freighter extension paid a payment intent on the hosted demo ([`bce25623…`](https://stellar.expert/explorer/testnet/tx/bce2562326c72395c6087a8e3f821c9137e662791c0158061194bffe62b044b9)). Not yet
+  tried: a real Albedo, Rabet or Hana install, and whether a wallet that builds the payment itself can type
   a `W...` destination.
 - Sozu faucet USDC issuer: Circle's testnet issuer, confirmed on-chain on Dec 16. One claim with
   `npx @sozu/faucet@0.2.0 claim GAG5TPMUQZDZBI67LDYKXPAAWRGQNKI5IIRKPYFSJTWC3QCKDZZNLXZP` (the demo treasury) sent

@@ -1,7 +1,6 @@
 # DoraHacks BUIDL page text
 
-Paste the sections below. The two lines marked TODO are filled in when the video and the wallet test exist; do not
-submit with them empty. All links open without signing in.
+Paste the sections below. The video and wallet test links below are filled in. All links open without signing in.
 
 ## Name
 
@@ -72,4 +71,5 @@ anti-ai-frontend-ui skill is also earlier work. The README's "Earlier work" sect
 - Hosted demo: https://manivard.fly.dev (Manivard) and https://kettle-and-kiln.fly.dev (the shop)
 - Repository: https://github.com/Fury03/manivard
 - Video: https://vimeo.com/1258959755
-- Wallet test transaction on the hosted demo: TODO
+- Wallet test transaction on the hosted demo: https://stellar.expert/explorer/testnet/tx/bce2562326c72395c6087a8e3f821c9137e662791c0158061194bffe62b044b9 (68 XLM from a real Freighter
+  extension to a payment intent's `W...` address, Dec 31)

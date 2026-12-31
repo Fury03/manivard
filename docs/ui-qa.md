@@ -151,7 +151,7 @@ a real transaction.
 ### Not checked
 
 - A real phone (only Chromium's touch emulation), and Safari or Firefox.
-- A send from a real wallet extension. The kit's Hana module was driven with a stand-in that signs with the Stellar
-  CLI; Freighter, LOBSTR, Albedo and Rabet were only checked for "not installed" detection.
+- A send from a real LOBSTR, Albedo, Rabet or Hana extension. A real Freighter extension sent 68 XLM to a payment
+  intent on the hosted demo on Dec 31 ([`bce25623…`](https://stellar.expert/explorer/testnet/tx/bce2562326c72395c6087a8e3f821c9137e662791c0158061194bffe62b044b9)); the other wallets were only checked for "not installed" detection.
 - A screen reader (axe and the keyboard pass are not a substitute).
 - Lighthouse on a hosted build over a real network (M9 hosting).

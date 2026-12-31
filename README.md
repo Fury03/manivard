@@ -470,8 +470,10 @@ this contract (`pay.Check`, tested in `TestCheckRefuses`). On Dec 16 this path s
 and [1 USDC](https://stellar.expert/explorer/testnet/tx/c034376ee3b849c1ffef1aaddf6345a4fb531d50615e38accd7526abb2157118)
 to account 10002; both were credited, and each deposit row appeared about 6 s after the click. In that test the
 page, the kit and its Hana module were real; the Hana browser extension was replaced by a stand-in
-that signed with the Stellar CLI, because the test browser has no wallet extension. A send from a real extension
-has not been tried yet.
+that signed with the Stellar CLI, because the test browser has no wallet extension. On Dec 31 a real Freighter
+extension on testnet sent 68 XLM to a payment intent's `W...` address on the hosted contract (mux id 4294967397) in
+[`bce25623…`](https://stellar.expert/explorer/testnet/tx/bce2562326c72395c6087a8e3f821c9137e662791c0158061194bffe62b044b9); the destination and mux id are in the transaction, and the owner saw the deposit credited in the hosted
+console. Other wallets (LOBSTR, Albedo, Rabet, Hana) have not been tried with a real extension.
 
 The kit is built into `web/static/vendor/stellar-wallets-kit.js` by `scripts/walletkit/build.sh` (versions pinned in
 its `package-lock.json`; rebuilding gives the same SHA-256). LOBSTR's module is a separate file,
